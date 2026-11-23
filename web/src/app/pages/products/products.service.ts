@@ -18,6 +18,7 @@ export class ProductsService {
   get(id: number): Observable<Product> {
     return this.http.get<Product>(`${URL}/${id}`);
   }
+
   create(input: ProductInput): Observable<Product> {
     return this.http.post<Product>(URL, input);
   }

@@ -1,0 +1,152 @@
+<app-page-header title="Stok hareketleri" [total]="total()">
+  <nz-input-wrapper class="search">
+    <nz-icon nzInputPrefix nzType="search" />
+    <input #search nz-input placeholder="Ürün adı veya SKU" (input)="onSearch(search.value)" />
+  </nz-input-wrapper>
+  @if (canMove) {
+    <button nz-button nzType="primary" (click)="openCreate()">
+      <nz-icon nzType="plus" />
+      Yeni hareket
+    </button>
+  }
+</app-page-header>
+
+<!-- Filtreler -->
+<div class="filters">
+  <nz-select
+    class="filter"
+    nzPlaceHolder="Tüm türler"
+    nzAllowClear
+    [nzOptions]="typeOptions"
+    [ngModel]="query().type ?? null"
+    (ngModelChange)="onTypeFilter($event)"
+  />
+  <nz-select
+    class="filter wide"
+    nzPlaceHolder="Tüm ürünler"
+    nzAllowClear
+    nzShowSearch
+    [nzOptions]="productOptions()"
+    [ngModel]="query().productId ?? null"
+    (ngModelChange)="onProductFilter($event)"
+  />
+  <nz-range-picker
+    class="filter wide"
+    nzFormat="dd.MM.yyyy"
+    [nzPlaceHolder]="['Başlangıç', 'Bitiş']"
+    [nzDisabledDate]="disableFuture"
+    [ngModel]="dateRange()"
+    (ngModelChange)="onDateRange($event)"
+  />
+</div>
+
+<nz-table
+  #table
+  [nzData]="rows()"
+  [nzLoading]="loading()"
+  [nzFrontPagination]="false"
+  [nzTotal]="total() ?? 0"
+  [nzPageIndex]="query().page"
+  [nzPageSize]="query().limit"
+  nzShowSizeChanger
+  [nzPageSizeOptions]="[10, 20, 50, 100]"
+  [nzScroll]="{ x: '980px' }"
+  nzSize="middle"
+  (nzPageIndexChange)="onPageChange($event)"
+  (nzPageSizeChange)="onPageSizeChange($event)"
+>
+  <thead>
+    <tr>
+      <th
+        nzWidth="150px"
+        [nzSortFn]="true"
+        [nzSortOrder]="query().order === 'asc' ? 'ascend' : 'descend'"
+        [nzSortDirections]="['descend', 'ascend']"
+        (nzSortOrderChange)="onSort($event)"
+      >
+        Tarih
+      </th>
+      <th>Ürün</th>
+      <th nzWidth="150px">Tür</th>
+      <th nzAlign="right" nzWidth="100px">Değişim</th>
+      <th nzAlign="right" nzWidth="120px">Stok</th>
+      <th nzWidth="150px">Kullanıcı</th>
+      <th>Açıklama</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (m of table.data; track m.id) {
+      <tr>
+        <td class="number">{{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+        <td>
+          <a class="product" [routerLink]="['/products', m.product.id]">{{ m.product.name }}</a>
+          <div class="muted small">{{ m.product.sku }}</div>
+        </td>
+        <td>{{ labels[m.type] }}</td>
+        <td nzAlign="right" class="number change" [class.out]="m.newStock < m.previousStock">
+          {{ signedChange(m) }}
+        </td>
+        <td nzAlign="right" class="number muted">{{ m.previousStock }} → {{ m.newStock }}</td>
+        <td>{{ m.user.name }}</td>
+        <td class="muted">{{ m.note ?? '' }}</td>
+      </tr>
+    }
+  </tbody>
+</nz-table>
+
+<nz-modal
+  [nzVisible]="modalOpen()"
+  nzTitle="Yeni stok hareketi"
+  nzOkText="Kaydet"
+  nzCancelText="Vazgeç"
+  [nzOkLoading]="saving()"
+  (nzOnOk)="save()"
+  (nzOnCancel)="closeModal()"
+>
+  <ng-container *nzModalContent>
+    <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="save()">
+      <nz-form-item>
+        <nz-form-label nzFor="productId" nzRequired>Ürün</nz-form-label>
+        <nz-form-control nzErrorTip="Ürün seçin">
+          <nz-select
+            nzId="productId"
+            formControlName="productId"
+            nzShowSearch
+            nzPlaceHolder="Ürün adı veya SKU yazın"
+            [nzOptions]="productOptions()"
+          />
+        </nz-form-control>
+      </nz-form-item>
+      <div class="row">
+        <nz-form-item>
+          <nz-form-label nzFor="type" nzRequired>Tür</nz-form-label>
+          <nz-form-control>
+            <nz-select nzId="type" formControlName="type" [nzOptions]="formTypeOptions" />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label nzFor="quantity" nzRequired>
+            {{ selectedType() === 'ADJUSTMENT' ? 'Sayılan gerçek stok' : 'Miktar' }}
+          </nz-form-label>
+          <nz-form-control nzErrorTip="Geçerli bir miktar girin">
+            <nz-input-number
+              id="quantity"
+              formControlName="quantity"
+              [nzMin]="selectedType() === 'ADJUSTMENT' ? 0 : 1"
+              [nzMax]="1000000"
+              [nzPrecision]="0"
+              class="full-width"
+            />
+          </nz-form-control>
+        </nz-form-item>
+      </div>
+      <nz-form-item>
+        <nz-form-label nzFor="note">Açıklama</nz-form-label>
+        <nz-form-control nzErrorTip="En fazla 255 karakter">
+          <input nz-input id="note" formControlName="note" placeholder="Ör. irsaliye no, sevk yeri" />
+        </nz-form-control>
+      </nz-form-item>
+      <button type="submit" hidden></button>
+    </form>
+  </ng-container>
+</nz-modal>

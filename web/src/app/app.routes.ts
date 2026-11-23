@@ -36,12 +36,18 @@ export const routes: Routes = [
         title: 'Ürünler | Stok ve Depo Yönetimi',
         loadComponent: () => import('./pages/products/products').then((m) => m.Products),
       },
-            {
+      {
         path: 'products/:id',
         title: 'Ürün detayı | Stok ve Depo Yönetimi',
         loadComponent: () =>
           import('./pages/product-detail/product-detail').then((m) => m.ProductDetail),
       },
+      {
+        path:'stock-movements',
+        title:'Stok Hareketleri | Stok ve depo yönetimi',
+        loadComponent: () =>
+          import('./pages/stock-movements/stock-movements').then((m) => m.StockMovements),
+      }
     ],
   },
   // Bilinmeyen adresler ana sayfaya yönlenir
