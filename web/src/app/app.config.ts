@@ -21,6 +21,8 @@ import {
   EditOutline,
   MinusOutline,
   SwapOutline,
+  DeleteOutline,
+  ShoppingCartOutline,
 } from '@ant-design/icons-angular/icons';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { routes } from './app.routes';
@@ -54,6 +56,8 @@ export const appConfig: ApplicationConfig = {
       EditOutline,
       MinusOutline,
       SwapOutline,
+      DeleteOutline,
+      ShoppingCartOutline,
     ]),
     // Ana renk (styles.css'teki --accent ile aynı). angular.json'da variable.min.css gerekir.
     provideNzConfig({ theme: { primaryColor: '#002FA7' } }),

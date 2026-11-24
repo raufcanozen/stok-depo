@@ -1,0 +1,209 @@
+<app-page-header title="Satın alma siparişleri" [total]="total()">
+  <nz-input-wrapper class="search">
+    <nz-icon nzInputPrefix nzType="search" />
+    <input #search nz-input placeholder="Sipariş no veya tedarikçi" (input)="onSearch(search.value)" />
+  </nz-input-wrapper>
+  @if (canCreate) {
+    <button nz-button nzType="primary" (click)="openCreate()">
+      <nz-icon nzType="plus" />
+      Yeni sipariş
+    </button>
+  }
+</app-page-header>
+
+<!-- Filtreler -->
+<div class="filters">
+  <nz-select
+    class="filter"
+    nzPlaceHolder="Tüm durumlar"
+    nzAllowClear
+    [nzOptions]="statusOptions"
+    [ngModel]="query().status ?? null"
+    (ngModelChange)="onStatusFilter($event)"
+  />
+  <nz-select
+    class="filter wide"
+    nzPlaceHolder="Tüm tedarikçiler"
+    nzAllowClear
+    nzShowSearch
+    [nzOptions]="supplierOptions()"
+    [ngModel]="query().supplierId ?? null"
+    (ngModelChange)="onSupplierFilter($event)"
+  />
+</div>
+
+<nz-table
+  #table
+  [nzData]="rows()"
+  [nzLoading]="loading()"
+  [nzFrontPagination]="false"
+  [nzTotal]="total() ?? 0"
+  [nzPageIndex]="query().page"
+  [nzPageSize]="query().limit"
+  nzShowSizeChanger
+  [nzScroll]="{ x: '900px' }"
+  (nzPageIndexChange)="onPageChange($event)"
+  (nzPageSizeChange)="onPageSizeChange($event)"
+>
+  <thead>
+    <tr>
+      <th nzWidth="150px">Sipariş no</th>
+      <th>Tedarikçi</th>
+      <th nzWidth="140px">Durum</th>
+      <th nzAlign="right" nzWidth="80px">Kalem</th>
+      <th
+        nzAlign="right"
+        nzWidth="140px"
+        [nzSortFn]="true"
+        (nzSortOrderChange)="onSort('totalAmount', $event)"
+      >
+        Toplam
+      </th>
+      <th nzWidth="140px" [nzSortFn]="true" (nzSortOrderChange)="onSort('expectedDate', $event)">
+        Beklenen
+      </th>
+      <th nzWidth="130px" [nzSortFn]="true" (nzSortOrderChange)="onSort('createdAt', $event)">
+        Oluşturma
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (order of table.data; track order.id) {
+      <tr>
+        <td>
+          <a class="order-no" [routerLink]="['/purchase-orders', order.id]">{{ order.orderNumber }}</a>
+        </td>
+        <td>{{ order.supplier.name }}</td>
+        <td>
+          <nz-tag [nzColor]="status[order.status].color">{{ status[order.status].label }}</nz-tag>
+        </td>
+        <td nzAlign="right" class="number">{{ order.itemCount }}</td>
+        <td nzAlign="right" class="number">
+          {{ order.totalAmount | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}
+        </td>
+        <td class="number muted">
+          {{ order.expectedDate ? (order.expectedDate | date: 'dd.MM.yyyy') : '—' }}
+        </td>
+        <td class="number muted">{{ order.createdAt | date: 'dd.MM.yyyy' }}</td>
+      </tr>
+    }
+  </tbody>
+</nz-table>
+
+<nz-modal
+  [nzVisible]="modalOpen()"
+  nzTitle="Yeni satın alma siparişi"
+  nzOkText="Siparişi oluştur"
+  nzCancelText="Vazgeç"
+  [nzOkLoading]="saving()"
+  [nzWidth]="820"
+  (nzOnOk)="save()"
+  (nzOnCancel)="closeModal()"
+>
+  <ng-container *nzModalContent>
+    <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="save()">
+      <div class="row">
+        <nz-form-item>
+          <nz-form-label nzFor="supplierId" nzRequired>Tedarikçi</nz-form-label>
+          <nz-form-control nzErrorTip="Tedarikçi seçin">
+            <nz-select
+              nzId="supplierId"
+              formControlName="supplierId"
+              nzShowSearch
+              nzPlaceHolder="Seçin"
+              [nzOptions]="supplierOptions()"
+            />
+          </nz-form-control>
+        </nz-form-item>
+        <nz-form-item>
+          <nz-form-label nzFor="expectedDate">Beklenen teslim tarihi</nz-form-label>
+          <nz-form-control>
+            <nz-date-picker
+              nzId="expectedDate"
+              formControlName="expectedDate"
+              nzFormat="dd.MM.yyyy"
+              nzPlaceHolder="Seçin"
+              [nzDisabledDate]="disablePast"
+              class="full-width"
+            />
+          </nz-form-control>
+        </nz-form-item>
+      </div>
+
+      <!-- Kalemler: her satır bir FormGroup, hepsi items FormArray'inde -->
+      <div class="items-head">
+        <span>Ürün</span>
+        <span>Miktar</span>
+        <span>Birim fiyat (₺)</span>
+        <span class="right">Tutar</span>
+        <span></span>
+      </div>
+      <div formArrayName="items">
+        @for (item of items.controls; track item; let i = $index) {
+          <div class="item" [formGroupName]="i">
+            <nz-form-control nzErrorTip="Ürün seçin">
+              <nz-select
+                formControlName="productId"
+                nzShowSearch
+                nzPlaceHolder="Ürün seçin"
+                [nzOptions]="itemOptions()[i] ?? []"
+              />
+            </nz-form-control>
+            <nz-form-control nzErrorTip="1–100.000">
+              <nz-input-number
+                formControlName="quantity"
+                [nzMin]="1"
+                [nzMax]="100000"
+                [nzPrecision]="0"
+                class="full-width"
+              />
+            </nz-form-control>
+            <nz-form-control nzErrorTip="Fiyat girin">
+              <nz-input-number
+                formControlName="unitPrice"
+                nzPlaceHolder="Birim fiyat"
+                [nzMin]="0"
+                [nzMax]="99999999.99"
+                [nzPrecision]="2"
+                class="full-width"
+              />
+            </nz-form-control>
+            <span class="right number line-total">
+              {{
+                (item.value.quantity ?? 0) * (item.value.unitPrice ?? 0)
+                  | currency: 'TRY' : 'symbol-narrow' : '1.2-2'
+              }}
+            </span>
+            <button
+              nz-button
+              nzType="text"
+              type="button"
+              [disabled]="items.length === 1"
+              (click)="removeItem(i)"
+              aria-label="Kalemi sil"
+            >
+              <nz-icon nzType="delete" />
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="items-foot">
+        <button nz-button nzType="dashed" type="button" [disabled]="items.length >= 100" (click)="addItem()">
+          <nz-icon nzType="plus" />
+          Kalem ekle
+        </button>
+        <span class="form-total">
+          Toplam <strong>{{ formTotal() | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}</strong>
+        </span>
+      </div>
+
+      <nz-form-item>
+        <nz-form-label nzFor="note">Not</nz-form-label>
+        <nz-form-control nzErrorTip="En fazla 1000 karakter">
+          <textarea nz-input id="note" formControlName="note" rows="2"></textarea>
+        </nz-form-control>
+      </nz-form-item>
+    </form>
+  </ng-container>
+</nz-modal>

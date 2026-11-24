@@ -1,0 +1,124 @@
+.search {
+  width: 240px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.filter {
+  width: 180px;
+}
+
+.filter.wide {
+  width: 260px;
+}
+
+.order-no {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.order-no:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.right {
+  text-align: right;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+
+/* Kalem satırları: ürün | miktar | birim fiyat | tutar | sil */
+.items-head,
+.item {
+  display: grid;
+  grid-template-columns: 1fr 100px 140px 120px 32px;
+  gap: 8px;
+  align-items: start;
+}
+
+.items-head {
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule);
+}
+
+.item {
+  margin-bottom: 8px;
+}
+
+.line-total {
+  line-height: 32px;
+}
+
+.items-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.form-total strong {
+  margin-left: 8px;
+  font-size: 18px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 576px) {
+  .search,
+  .filter,
+  .filter.wide {
+    width: 100%;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+  }
+
+  /* Dar ekranda kalem satırı iki satıra bölünür */
+  .items-head {
+    display: none;
+  }
+
+  .item {
+    grid-template-columns: 1fr 1fr 32px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .item > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .line-total {
+    display: none;
+  }
+}

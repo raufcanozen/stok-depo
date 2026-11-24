@@ -47,6 +47,20 @@ export const routes: Routes = [
         title:'Stok Hareketleri | Stok ve depo yönetimi',
         loadComponent: () =>
           import('./pages/stock-movements/stock-movements').then((m) => m.StockMovements),
+      },
+      {
+        path: 'purchase-orders',
+        title: 'Satın alma siparişleri | Stok ve Depo Yönetimi',
+        loadComponent: () =>
+          import('./pages/purchase-orders/purchase-orders').then((m) => m.PurchaseOrders),
+      },
+      {
+        path: 'purchase-orders/:id',
+        title: 'Sipariş detayı | Stok ve Depo Yönetimi',
+        loadComponent: () =>
+          import('./pages/purchase-order-detail/purchase-order-detail').then(
+            (m) => m.PurchaseOrderDetail,
+          ),
       }
     ],
   },

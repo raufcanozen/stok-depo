@@ -22,6 +22,7 @@ const MENU: MenuItem[] = [
   { label: 'Kategoriler', icon: 'tags', link: '/categories' },
   { label: 'Depolar', icon: 'home', link: '/warehouses' },
   { label: 'Tedarikçiler', icon: 'shop', link: '/suppliers' },
+  {label:'Siparişler', icon:'shopping-cart', link:'/purchase-orders'},
 ];
 
 @Component({
