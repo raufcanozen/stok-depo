@@ -23,11 +23,12 @@ import {
   SwapOutline,
   DeleteOutline,
   ShoppingCartOutline,
+  TeamOutline,
 } from '@ant-design/icons-angular/icons';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { routes } from './app.routes';
 
-// Tarih, sayı ve para biçimleri Türkçe olsun (ör. 1.234,50)
+
 registerLocaleData(tr);
 
 export const appConfig: ApplicationConfig = {
@@ -58,6 +59,7 @@ export const appConfig: ApplicationConfig = {
       SwapOutline,
       DeleteOutline,
       ShoppingCartOutline,
+      TeamOutline,
     ]),
     // Ana renk (styles.css'teki --accent ile aynı). angular.json'da variable.min.css gerekir.
     provideNzConfig({ theme: { primaryColor: '#002FA7' } }),

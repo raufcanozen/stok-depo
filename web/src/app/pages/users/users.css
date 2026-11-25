@@ -1,0 +1,50 @@
+.search {
+  width: 240px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.filter {
+  width: 180px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.inactive .name,
+.inactive nz-tag {
+  opacity: 0.5;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+
+@media (max-width: 576px) {
+  .search,
+  .filter {
+    width: 100%;
+  }
+}

@@ -1,0 +1,156 @@
+<app-page-header title="Kullanıcılar" [total]="total()">
+  <nz-input-wrapper class="search">
+    <nz-icon nzInputPrefix nzType="search" />
+    <input #search nz-input placeholder="Ad veya e-posta" (input)="onSearch(search.value)" />
+  </nz-input-wrapper>
+  <button nz-button nzType="primary" (click)="openCreate()">
+    <nz-icon nzType="plus" />
+    Yeni kullanıcı
+  </button>
+</app-page-header>
+
+<div class="filters">
+  <nz-select
+    class="filter"
+    nzPlaceHolder="Tüm roller"
+    nzAllowClear
+    [nzOptions]="roleOptions"
+    [ngModel]="query().role ?? null"
+    (ngModelChange)="onRoleFilter($event)"
+  />
+  <nz-select
+    class="filter"
+    nzPlaceHolder="Aktif ve pasif"
+    nzAllowClear
+    [nzOptions]="activeOptions"
+    [ngModel]="query().isActive ?? null"
+    (ngModelChange)="onActiveFilter($event)"
+  />
+</div>
+
+<nz-table
+  #table
+  [nzData]="rows()"
+  [nzLoading]="loading()"
+  [nzFrontPagination]="false"
+  [nzTotal]="total() ?? 0"
+  [nzPageIndex]="query().page"
+  [nzPageSize]="query().limit"
+  nzShowSizeChanger
+  [nzScroll]="{ x: '820px' }"
+  (nzPageIndexChange)="onPageChange($event)"
+  (nzPageSizeChange)="onPageSizeChange($event)"
+>
+  <thead>
+    <tr>
+      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('name', $event)">Ad soyad</th>
+      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('email', $event)">E-posta</th>
+      <th nzWidth="150px">Rol</th>
+      <th nzWidth="110px">Aktif</th>
+      <th nzWidth="130px" [nzSortFn]="true" (nzSortOrderChange)="onSort('createdAt', $event)">
+        Kayıt tarihi
+      </th>
+      <th nzWidth="100px" nzRight>İşlemler</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (user of table.data; track user.id) {
+      <tr [class.inactive]="!user.isActive">
+        <td class="name">
+          {{ user.name }}
+          @if (user.id === meId) {
+            <span class="muted small">(siz)</span>
+          }
+        </td>
+        <td class="muted">{{ user.email }}</td>
+        <td>
+          <nz-tag [nzColor]="user.role === 'ADMIN' ? 'blue' : 'default'">
+            {{ roleLabels[user.role] }}
+          </nz-tag>
+        </td>
+        <td>
+          
+          <nz-switch
+            [ngModel]="user.isActive"
+            [nzControl]="true"
+            [nzLoading]="toggling() === user.id"
+            [nzDisabled]="user.id === meId"
+            nz-popconfirm
+            [nzCondition]="!user.isActive"
+            [nzPopconfirmTitle]="user.name + ' pasifleştirilsin mi? Artık giriş yapamaz.'"
+            nzOkText="Pasifleştir"
+            nzCancelText="Vazgeç"
+            (nzOnConfirm)="setActive(user, !user.isActive)"
+          />
+        </td>
+        <td class="number muted">{{ user.createdAt | date: 'dd.MM.yyyy' }}</td>
+        <td nzRight>
+          <button nz-button nzType="link" nzSize="small" (click)="openEdit(user)">Düzenle</button>
+        </td>
+      </tr>
+    }
+  </tbody>
+</nz-table>
+
+<nz-modal
+  [nzVisible]="modalOpen()"
+  [nzTitle]="editing() ? 'Kullanıcıyı düzenle' : 'Yeni kullanıcı'"
+  nzOkText="Kaydet"
+  nzCancelText="Vazgeç"
+  [nzOkLoading]="saving()"
+  (nzOnOk)="save()"
+  (nzOnCancel)="closeModal()"
+>
+  <ng-container *nzModalContent>
+    <form nz-form nzLayout="vertical" [formGroup]="form" (ngSubmit)="save()">
+      <nz-form-item>
+        <nz-form-label nzFor="name" nzRequired>Ad soyad</nz-form-label>
+        <nz-form-control nzErrorTip="Ad soyad zorunlu, en fazla 100 karakter">
+          <input nz-input id="name" formControlName="name" />
+        </nz-form-control>
+      </nz-form-item>
+
+      <nz-form-item>
+        <nz-form-label nzFor="email" [nzRequired]="!editing()">E-posta</nz-form-label>
+        <nz-form-control
+          nzErrorTip="Geçerli bir e-posta adresi girin"
+          [nzExtra]="editing() ? 'E-posta değiştirilemez' : ''"
+        >
+          <input nz-input id="email" type="email" formControlName="email" autocomplete="off" />
+        </nz-form-control>
+      </nz-form-item>
+
+      @if (!editing()) {
+        <nz-form-item>
+          <nz-form-label nzFor="password" nzRequired>Geçici şifre</nz-form-label>
+          <nz-form-control
+            nzErrorTip="En az 8 karakter; en az bir harf ve bir rakam"
+            nzExtra="Kullanıcıya bu şifreyi iletin"
+          >
+            <nz-input-password>
+              <input nz-input id="password" formControlName="password" autocomplete="new-password" />
+            </nz-input-password>
+          </nz-form-control>
+        </nz-form-item>
+      }
+
+      <div class="row">
+        <nz-form-item>
+          <nz-form-label nzFor="role" nzRequired>Rol</nz-form-label>
+          <nz-form-control [nzExtra]="editing()?.id === meId ? 'Kendi rolünüzü değiştiremezsiniz' : ''">
+            <nz-select nzId="role" formControlName="role" [nzOptions]="roleOptions" />
+          </nz-form-control>
+        </nz-form-item>
+        @if (editing()) {
+          <nz-form-item>
+            <nz-form-label nzFor="isActive">Aktif</nz-form-label>
+            <nz-form-control>
+              <nz-switch id="isActive" formControlName="isActive" />
+            </nz-form-control>
+          </nz-form-item>
+        }
+      </div>
+      <button type="submit" hidden></button>
+    </form>
+  </ng-container>
+</nz-modal>

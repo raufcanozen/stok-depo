@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { authGuard,guestGuard,roleGuard} from './core/auth/auth.guard';
 import { MainLayout } from './layout/main-layout/main-layout';
 
 export const routes: Routes = [
@@ -61,6 +61,12 @@ export const routes: Routes = [
           import('./pages/purchase-order-detail/purchase-order-detail').then(
             (m) => m.PurchaseOrderDetail,
           ),
+      },
+      {
+        path:'users',
+        title:'Kullanıcılar | Stok ve Depo Yönetimi',
+        canActivate: [roleGuard('ADMIN')],
+        loadComponent: () => import('./pages/users/users').then((m) => m.Users),
       }
     ],
   },

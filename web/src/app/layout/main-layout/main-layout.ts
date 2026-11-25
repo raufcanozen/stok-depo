@@ -15,7 +15,7 @@ interface MenuItem {
   roles?: Role[];
 }
 
-/** Yan menü. Her yeni sayfa için buraya bir satır eklenir. */
+
 const MENU: MenuItem[] = [
   { label: 'Ürünler', icon: 'appstore', link: '/products' },
   {label:'Stok Hareketleri', icon:'swap', link:'/stock-movements'},
@@ -23,6 +23,7 @@ const MENU: MenuItem[] = [
   { label: 'Depolar', icon: 'home', link: '/warehouses' },
   { label: 'Tedarikçiler', icon: 'shop', link: '/suppliers' },
   {label:'Siparişler', icon:'shopping-cart', link:'/purchase-orders'},
+  { label: 'Kullanıcılar', icon: 'team', link: '/users', roles: ['ADMIN'] },
 ];
 
 @Component({
