@@ -1,0 +1,135 @@
+<header class="heading">
+  <h1 class="title">Genel bakış</h1>
+  <span class="muted">{{ today | date: 'd MMMM y, EEEE' }}</span>
+</header>
+
+@if (summary(); as s) {
+  <!-- Özet sayılar: en solda öne çıkan sayı (kritik stok), yanında diğerleri -->
+  <section class="kpis">
+    <a class="kpi hero" routerLink="/products">
+      <span class="kpi-value">{{ s.lowStockCount }}</span>
+      <span class="kpi-label">Kritik stoktaki ürün</span>
+    </a>
+    <a class="kpi" routerLink="/products">
+      <span class="kpi-value">{{ s.productCount }}</span>
+      <span class="kpi-label">Toplam ürün</span>
+    </a>
+    <a class="kpi" routerLink="/purchase-orders">
+      <span class="kpi-value">{{ s.pendingOrderCount }}</span>
+      <span class="kpi-label">Onay bekleyen sipariş</span>
+    </a>
+    <a class="kpi" routerLink="/purchase-orders">
+      <span class="kpi-value">{{ s.approvedOrderCount }}</span>
+      <span class="kpi-label">Teslim bekleyen sipariş</span>
+    </a>
+    <a class="kpi" routerLink="/stock-movements">
+      <span class="kpi-value">{{ s.todayMovementCount }}</span>
+      <span class="kpi-label">Bugünkü stok hareketi</span>
+    </a>
+  </section>
+
+  <div class="columns">
+    <!-- Kritik stok: her ürün için stok / kritik seviye oranı -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Kritik stok</h2>
+        <a routerLink="/products">Tüm ürünler</a>
+      </div>
+      @for (p of lowStock(); track p.id) {
+        <a class="meter-row" [routerLink]="['/products', p.id]">
+          <span class="meter-name">
+            {{ p.name }}
+            <span class="muted small">{{ p.sku }}</span>
+          </span>
+          <span
+            class="meter"
+            [class.empty]="p.stock === 0"
+            role="meter"
+            [attr.aria-valuenow]="p.stock"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="p.criticalStock"
+            [attr.aria-label]="p.name + ' stoğu, kritik seviyeye göre'"
+          >
+            <span class="meter-fill" [style.width.%]="fill(p)"></span>
+          </span>
+          <span class="meter-figure">
+            <strong>{{ p.stock }}</strong> / {{ p.criticalStock }}
+          </span>
+        </a>
+      } @empty {
+        <p class="empty-text">Kritik seviyede ürün yok.</p>
+      }
+      @if (s.lowStockCount > lowStock().length) {
+        <p class="more muted">ve {{ s.lowStockCount - lowStock().length }} ürün daha</p>
+      }
+    </section>
+
+    <!-- Açık siparişler: teslim bekleyen ve onay bekleyen -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Açık siparişler</h2>
+        <a routerLink="/purchase-orders">Tüm siparişler</a>
+      </div>
+      @for (o of openOrders(); track o.id) {
+        <a class="order-row" [routerLink]="['/purchase-orders', o.id]">
+          <span>
+            <span class="order-no">{{ o.orderNumber }}</span>
+            <span class="muted small">{{ o.supplier.name }}</span>
+          </span>
+          <span class="order-meta">
+            <nz-tag [nzColor]="orderStatus[o.status].color">{{ orderStatus[o.status].label }}</nz-tag>
+            @if (o.expectedDate) {
+              <span class="small" [class.overdue]="isOverdue(o)">
+                {{ isOverdue(o) ? 'Gecikti · ' : '' }}{{ o.expectedDate | date: 'dd.MM.yyyy' }}
+              </span>
+            }
+          </span>
+        </a>
+      } @empty {
+        <p class="empty-text">Açık sipariş yok.</p>
+      }
+    </section>
+  </div>
+
+  <!-- Son stok hareketleri -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Son stok hareketleri</h2>
+      <a routerLink="/stock-movements">Tüm hareketler</a>
+    </div>
+    <div class="table-wrap">
+      <table class="movements">
+        <thead>
+          <tr>
+            <th>Tarih</th>
+            <th>Ürün</th>
+            <th>Tür</th>
+            <th class="right">Değişim</th>
+            <th>Kullanıcı</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of recentMovements(); track m.id) {
+            <tr>
+              <td class="number muted">{{ m.createdAt | date: 'dd.MM HH:mm' }}</td>
+              <td>
+                <a [routerLink]="['/products', m.product.id]">{{ m.product.name }}</a>
+              </td>
+              <td>{{ movementLabels[m.type] }}</td>
+              <td class="right number change" [class.out]="m.newStock < m.previousStock">
+                {{ signedChange(m) }}
+              </td>
+              <td class="muted">{{ m.user.name }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-text">Henüz stok hareketi yok.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <div class="loading"><nz-spin nzSimple /></div>
+}

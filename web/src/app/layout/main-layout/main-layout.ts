@@ -17,13 +17,14 @@ interface MenuItem {
 
 
 const MENU: MenuItem[] = [
-  { label: 'Ürünler', icon: 'appstore', link: '/products' },
+  {label:'Genel bakış', icon: 'dashboard', link: '/dashboard' },
+  {label: 'Ürünler', icon: 'appstore', link: '/products' },
   {label:'Stok Hareketleri', icon:'swap', link:'/stock-movements'},
-  { label: 'Kategoriler', icon: 'tags', link: '/categories' },
-  { label: 'Depolar', icon: 'home', link: '/warehouses' },
-  { label: 'Tedarikçiler', icon: 'shop', link: '/suppliers' },
+  {label: 'Kategoriler', icon: 'tags', link: '/categories' },
+  {label: 'Depolar', icon: 'home', link: '/warehouses' },
+  {label: 'Tedarikçiler', icon: 'shop', link: '/suppliers' },
   {label:'Siparişler', icon:'shopping-cart', link:'/purchase-orders'},
-  { label: 'Kullanıcılar', icon: 'team', link: '/users', roles: ['ADMIN'] },
+  {label: 'Kullanıcılar', icon: 'team', link: '/users', roles: ['ADMIN'] },
 ];
 
 @Component({

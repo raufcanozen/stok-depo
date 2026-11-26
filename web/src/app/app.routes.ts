@@ -10,12 +10,16 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
   },
   {
-    // Giriş gerektiren tüm sayfalar layout'un içinde açılır
     path: '',
     component: MainLayout,
     canActivate: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'products' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      {
+        path: 'dashboard',
+        title: 'Genel bakış | Stok ve Depo Yönetimi',
+        loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
+      },
       {
         path: 'categories',
         title: 'Kategoriler | Stok ve Depo Yönetimi',
