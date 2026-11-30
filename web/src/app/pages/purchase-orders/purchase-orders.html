@@ -1,7 +1,12 @@
 <app-page-header title="Satın alma siparişleri" [total]="total()">
   <nz-input-wrapper class="search">
     <nz-icon nzInputPrefix nzType="search" />
-    <input #search nz-input placeholder="Sipariş no veya tedarikçi" (input)="onSearch(search.value)" />
+    <input
+      #search
+      nz-input
+      placeholder="Sipariş no veya tedarikçi"
+      (input)="onSearch(search.value)"
+    />
   </nz-input-wrapper>
   @if (canCreate) {
     <button nz-button nzType="primary" (click)="openCreate()">
@@ -71,7 +76,9 @@
     @for (order of table.data; track order.id) {
       <tr>
         <td>
-          <a class="order-no" [routerLink]="['/purchase-orders', order.id]">{{ order.orderNumber }}</a>
+          <a class="order-no" [routerLink]="['/purchase-orders', order.id]">{{
+            order.orderNumber
+          }}</a>
         </td>
         <td>{{ order.supplier.name }}</td>
         <td>
@@ -189,7 +196,13 @@
       </div>
 
       <div class="items-foot">
-        <button nz-button nzType="dashed" type="button" [disabled]="items.length >= 100" (click)="addItem()">
+        <button
+          nz-button
+          nzType="dashed"
+          type="button"
+          [disabled]="items.length >= 100"
+          (click)="addItem()"
+        >
           <nz-icon nzType="plus" />
           Kalem ekle
         </button>

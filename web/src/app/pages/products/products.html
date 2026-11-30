@@ -3,6 +3,10 @@
     <nz-icon nzInputPrefix nzType="search" />
     <input #search nz-input placeholder="Ad veya SKU ile ara" (input)="onSearch(search.value)" />
   </nz-input-wrapper>
+  <button nz-button [nzLoading]="exporting()" [disabled]="!total()" (click)="exportCsv()">
+    <nz-icon nzType="download" />
+    CSV indir
+  </button>
   @if (canEdit) {
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />
@@ -31,7 +35,11 @@
     [ngModel]="query().warehouseId ?? null"
     (ngModelChange)="onWarehouseFilter($event)"
   />
-  <label nz-checkbox [ngModel]="query().lowStock ?? false" (ngModelChange)="onLowStockFilter($event)">
+  <label
+    nz-checkbox
+    [ngModel]="query().lowStock ?? false"
+    (ngModelChange)="onLowStockFilter($event)"
+  >
     Yalnızca kritik stok
   </label>
 </div>
@@ -80,7 +88,7 @@
     @for (product of table.data; track product.id) {
       <tr>
         <td class="sku">{{ product.sku }}</td>
-                <td class="name">
+        <td class="name">
           <a [routerLink]="['/products', product.id]">{{ product.name }}</a>
         </td>
         <td class="muted">{{ product.category.name }}</td>
@@ -200,7 +208,9 @@
           </nz-form-control>
         </nz-form-item>
         <nz-form-item>
-          <nz-form-label nzFor="stock">{{ editing() ? 'Mevcut stok' : 'Başlangıç stoğu' }}</nz-form-label>
+          <nz-form-label nzFor="stock">{{
+            editing() ? 'Mevcut stok' : 'Başlangıç stoğu'
+          }}</nz-form-label>
           <nz-form-control
             nzErrorTip="0 veya üstü"
             [nzExtra]="editing() ? 'Stok, stok giriş/çıkış ile değişir' : ''"

@@ -20,7 +20,9 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
+import { dateStamp, downloadCsv } from '../../core/export/csv';
 import { errorMessage } from '../../core/http/api-error';
+import { fetchAll } from '../../core/http/fetch-all';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { ProductsService } from '../products/products.service';
 import {
@@ -155,6 +157,57 @@ export class StockMovements {
       endDate: end ? new Date(new Date(end).setHours(23, 59, 59, 999)).toISOString() : undefined,
       page: 1,
     });
+  }
+
+  // ---- CSV dışa aktarma ----
+  protected readonly exporting = signal(false);
+
+  /** Mevcut filtrelerle tüm hareketleri çekip CSV olarak indirir */
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    fetchAll((page, limit) => this.service.list({ ...this.query(), page, limit })).subscribe({
+      next: (movements) => {
+        downloadCsv(
+          `stok-hareketleri-${dateStamp()}.csv`,
+          [
+            'Tarih',
+            'SKU',
+            'Ürün',
+            'Tür',
+            'Değişim',
+            'Önceki stok',
+            'Yeni stok',
+            'Sipariş',
+            'Kullanıcı',
+            'Not',
+          ],
+          movements.map((m) => [
+            this.csvDate(m.createdAt),
+            m.product.sku,
+            m.product.name,
+            this.labels[m.type],
+            m.newStock - m.previousStock,
+            m.previousStock,
+            m.newStock,
+            m.purchaseOrder?.orderNumber,
+            m.user.name,
+            m.note,
+          ]),
+        );
+        this.exporting.set(false);
+      },
+      error: (err: unknown) => {
+        this.message.error(errorMessage(err));
+        this.exporting.set(false);
+      },
+    });
+  }
+
+  /** CSV'deki tarih: 30.11.2026 14:05 (yerel saat) */
+  private csvDate(iso: string): string {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   /** Tabloda gösterilen işaretli değişim: +10, −5 */

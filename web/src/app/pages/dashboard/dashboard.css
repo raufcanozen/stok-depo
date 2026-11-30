@@ -85,6 +85,7 @@
 }
 
 .panel {
+  min-width: 0;
   margin-bottom: 32px;
 }
 
@@ -117,7 +118,57 @@
   font-size: 13px;
 }
 
-/* ---- Kritik stok satırları: ad | çubuk | rakam ---- */
+/* ---- Stok değeri ---- */
+.trends {
+  grid-template-columns: 1fr 2fr;
+}
+
+.value {
+  margin: 8px 0 16px;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* Depo satırları: ad | çubuk | tutar (tek renk, en değerli depoya göre) */
+.value-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.value-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value-bar {
+  height: 6px;
+}
+
+.value-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 0 3px 3px 0;
+}
+
+.value-figure {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.small-loading {
+  padding: 48px;
+}
+
+/* ---- Kritik stok satırları*/
 .meter-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px 72px;
@@ -293,7 +344,8 @@
     border-top: none;
   }
 
-  .columns {
+  .columns,
+  .trends {
     grid-template-columns: 1fr;
     gap: 0;
   }

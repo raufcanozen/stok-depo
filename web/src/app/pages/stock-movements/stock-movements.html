@@ -3,6 +3,10 @@
     <nz-icon nzInputPrefix nzType="search" />
     <input #search nz-input placeholder="Ürün adı veya SKU" (input)="onSearch(search.value)" />
   </nz-input-wrapper>
+  <button nz-button [nzLoading]="exporting()" [disabled]="!total()" (click)="exportCsv()">
+    <nz-icon nzType="download" />
+    CSV indir
+  </button>
   @if (canMove) {
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />
@@ -11,7 +15,6 @@
   }
 </app-page-header>
 
-<!-- Filtreler -->
 <div class="filters">
   <nz-select
     class="filter"
@@ -143,7 +146,12 @@
       <nz-form-item>
         <nz-form-label nzFor="note">Açıklama</nz-form-label>
         <nz-form-control nzErrorTip="En fazla 255 karakter">
-          <input nz-input id="note" formControlName="note" placeholder="Ör. irsaliye no, sevk yeri" />
+          <input
+            nz-input
+            id="note"
+            formControlName="note"
+            placeholder="Ör. irsaliye no, sevk yeri"
+          />
         </nz-form-control>
       </nz-form-item>
       <button type="submit" hidden></button>

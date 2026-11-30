@@ -23,6 +23,8 @@ export interface ListQuery {
 /** Boş değerleri atarak HttpClient'ın params seçeneğine çevirir */
 export function toParams(query: object): Record<string, string | number | boolean> {
   return Object.fromEntries(
-    Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+    Object.entries(query).filter(
+      ([, value]) => value !== undefined && value !== null && value !== '',
+    ),
   );
 }

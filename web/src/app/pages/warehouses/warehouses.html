@@ -1,7 +1,12 @@
 <app-page-header title="Depolar" [total]="total()">
   <nz-input-wrapper class="search">
     <nz-icon nzInputPrefix nzType="search" />
-    <input #search nz-input placeholder="Ad veya konuma göre ara" (input)="onSearch(search.value)" />
+    <input
+      #search
+      nz-input
+      placeholder="Ad veya konuma göre ara"
+      (input)="onSearch(search.value)"
+    />
   </nz-input-wrapper>
   @if (canEdit) {
     <button nz-button nzType="primary" (click)="openCreate()">

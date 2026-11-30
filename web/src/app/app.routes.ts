@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard,guestGuard,roleGuard} from './core/auth/auth.guard';
+import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guard';
 import { MainLayout } from './layout/main-layout/main-layout';
 
 export const routes: Routes = [
@@ -25,7 +25,7 @@ export const routes: Routes = [
         title: 'Kategoriler | Stok ve Depo Yönetimi',
         loadComponent: () => import('./pages/categories/categories').then((m) => m.Categories),
       },
-            {
+      {
         path: 'warehouses',
         title: 'Depolar | Stok ve Depo Yönetimi',
         loadComponent: () => import('./pages/warehouses/warehouses').then((m) => m.Warehouses),
@@ -47,8 +47,8 @@ export const routes: Routes = [
           import('./pages/product-detail/product-detail').then((m) => m.ProductDetail),
       },
       {
-        path:'stock-movements',
-        title:'Stok Hareketleri | Stok ve depo yönetimi',
+        path: 'stock-movements',
+        title: 'Stok Hareketleri | Stok ve depo yönetimi',
         loadComponent: () =>
           import('./pages/stock-movements/stock-movements').then((m) => m.StockMovements),
       },
@@ -67,11 +67,11 @@ export const routes: Routes = [
           ),
       },
       {
-        path:'users',
-        title:'Kullanıcılar | Stok ve Depo Yönetimi',
+        path: 'users',
+        title: 'Kullanıcılar | Stok ve Depo Yönetimi',
         canActivate: [roleGuard('ADMIN')],
         loadComponent: () => import('./pages/users/users').then((m) => m.Users),
-      }
+      },
     ],
   },
   // Bilinmeyen adresler ana sayfaya yönlenir

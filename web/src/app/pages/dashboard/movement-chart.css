@@ -1,0 +1,174 @@
+:host {
+  --series-in: #257de0;
+  --series-out: #f47230;
+  display: block;
+}
+
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Lejant ---- */
+.legend {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-item strong {
+  color: var(--ink);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.swatch.in,
+.bar.in {
+  background: var(--series-in);
+}
+
+.swatch.out,
+.bar.out {
+  background: var(--series-out);
+}
+
+/* ---- Çizim alanı: solda eksen yazıları için 40px boşluk ---- */
+.plot {
+  position: relative;
+  height: 200px;
+  margin-left: 40px;
+}
+
+.grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.grid.baseline {
+  border-top-color: var(--muted);
+}
+
+.tick {
+  position: absolute;
+  right: calc(100% + 8px);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* Her gün bir sütun; üzerine gelme alanı çubuklardan geniş */
+.day {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+
+.day.active {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+/* İnce çubuklar, yalnızca üst uçları yuvarlak (taban eksene oturur) */
+.bar {
+  width: min(12px, 35%);
+  border-radius: 4px 4px 0 0;
+}
+
+/* ---- İpucu kutusu ---- */
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  min-width: 150px;
+  padding: 8px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+
+.tooltip.start {
+  left: 0;
+}
+
+.tooltip.center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tooltip.end {
+  right: 0;
+}
+
+.tooltip-date {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.tooltip-row strong {
+  margin-left: auto;
+  color: var(--ink);
+}
+
+/* ---- X ekseni ---- */
+.x-axis {
+  display: flex;
+  margin: 6px 0 0 40px;
+}
+
+.x-label {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 576px) {
+  .x-label.odd {
+    visibility: hidden;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

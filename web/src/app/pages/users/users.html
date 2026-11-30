@@ -69,7 +69,6 @@
           </nz-tag>
         </td>
         <td>
-          
           <nz-switch
             [ngModel]="user.isActive"
             [nzControl]="true"
@@ -128,7 +127,12 @@
             nzExtra="Kullanıcıya bu şifreyi iletin"
           >
             <nz-input-password>
-              <input nz-input id="password" formControlName="password" autocomplete="new-password" />
+              <input
+                nz-input
+                id="password"
+                formControlName="password"
+                autocomplete="new-password"
+              />
             </nz-input-password>
           </nz-form-control>
         </nz-form-item>
@@ -137,7 +141,9 @@
       <div class="row">
         <nz-form-item>
           <nz-form-label nzFor="role" nzRequired>Rol</nz-form-label>
-          <nz-form-control [nzExtra]="editing()?.id === meId ? 'Kendi rolünüzü değiştiremezsiniz' : ''">
+          <nz-form-control
+            [nzExtra]="editing()?.id === meId ? 'Kendi rolünüzü değiştiremezsiniz' : ''"
+          >
             <nz-select nzId="role" formControlName="role" [nzOptions]="roleOptions" />
           </nz-form-control>
         </nz-form-item>

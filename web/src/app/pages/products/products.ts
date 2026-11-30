@@ -7,7 +7,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import {RouterLink} from'@angular/router';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
@@ -21,7 +21,9 @@ import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
 import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
+import { dateStamp, downloadCsv } from '../../core/export/csv';
 import { errorMessage } from '../../core/http/api-error';
+import { fetchAll } from '../../core/http/fetch-all';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { CategoriesService } from '../categories/categories.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
@@ -153,6 +155,36 @@ export class Products {
     this.setQuery({ lowStock: checked || undefined, page: 1 });
   }
 
+  // ---- CSV dışa aktarma ----
+  protected readonly exporting = signal(false);
+
+  /** Mevcut arama, filtre ve sıralamayla tüm sayfaları çekip CSV olarak indirir */
+  protected exportCsv(): void {
+    this.exporting.set(true);
+    fetchAll((page, limit) => this.service.list({ ...this.query(), page, limit })).subscribe({
+      next: (products) => {
+        downloadCsv(
+          `urunler-${dateStamp()}.csv`,
+          ['SKU', 'Ad', 'Kategori', 'Depo', 'Stok', 'Kritik stok', 'Birim fiyat', 'Stok değeri'],
+          products.map((p) => [
+            p.sku,
+            p.name,
+            p.category.name,
+            p.warehouse.name,
+            p.stock,
+            p.criticalStock,
+            p.price,
+            Math.round(p.stock * p.price * 100) / 100,
+          ]),
+        );
+        this.exporting.set(false);
+      },
+      error: (err: unknown) => {
+        this.message.error(errorMessage(err));
+        this.exporting.set(false);
+      },
+    });
+  }
   /** Stok kritik seviyede veya altında mı? (backend'deki lowStock filtresiyle aynı kural) */
   protected isLowStock(product: Product): boolean {
     return product.stock <= product.criticalStock;

@@ -181,7 +181,12 @@ export class Users {
 
   protected openEdit(user: ManagedUser): void {
     this.editing.set(user);
-    this.form.reset({ name: user.name, email: user.email, role: user.role, isActive: user.isActive });
+    this.form.reset({
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+    });
     // E-posta ve şifre bu ekrandan değişmez (backend'deki UpdateUserDto'da yoklar).
     // Devre dışı alanlar doğrulanmaz ve getRawValue dışında değere girmez.
     this.form.controls.email.disable();

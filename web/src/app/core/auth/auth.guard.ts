@@ -1,7 +1,7 @@
-import {inject} from '@angular/core';
-import {CanActivateFn,Router} from '@angular/router';
-import {Role} from './auth.models';
-import {AuthService} from './auth.service';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { Role } from './auth.models';
+import { AuthService } from './auth.service';
 
 /** Giriş yapmamış kullanıcıyı giriş sayfasına gönderir, döneceği adresi saklar */
 export const authGuard: CanActivateFn = (_route, state) => {

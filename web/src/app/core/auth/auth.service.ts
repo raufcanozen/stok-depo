@@ -2,8 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize, map, Observable, shareReplay, tap, throwError } from 'rxjs';
-import { AuthResponse,Role,User } from './auth.models';
-
+import { AuthResponse, Role, User } from './auth.models';
 
 /** Tarayıcıda oturumun saklandığı anahtar */
 const STORAGE_KEY = 'stok-depo.auth';

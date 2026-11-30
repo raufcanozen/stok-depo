@@ -22,6 +22,7 @@ import {
   MinusOutline,
   SwapOutline,
   DeleteOutline,
+  DownloadOutline,
   ShoppingCartOutline,
   TeamOutline,
   DashboardOutline,
@@ -29,22 +30,21 @@ import {
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { routes } from './app.routes';
 
-
 registerLocaleData(tr);
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    
+
     { provide: LOCALE_ID, useValue: 'tr' },
-    
+
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
-    
+
     provideNzI18n(tr_TR),
     provideNzDateFnsAdapter(),
-   
-        provideNzIcons([
+
+    provideNzIcons([
       UserOutline,
       LockOutline,
       LogoutOutline,
@@ -62,6 +62,7 @@ export const appConfig: ApplicationConfig = {
       ShoppingCartOutline,
       TeamOutline,
       DashboardOutline,
+      DownloadOutline,
     ]),
     // Ana renk (styles.css'teki --accent ile aynı). angular.json'da variable.min.css gerekir.
     provideNzConfig({ theme: { primaryColor: '#002FA7' } }),

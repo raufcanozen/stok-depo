@@ -1,0 +1,72 @@
+<!-- Lejant: seriler ve 14 günlük toplamları -->
+<div class="legend">
+  <span class="legend-item">
+    <span class="swatch in"></span>
+    Giriş <strong class="number">{{ totalIn() }}</strong>
+  </span>
+  <span class="legend-item">
+    <span class="swatch out"></span>
+    Çıkış <strong class="number">{{ totalOut() }}</strong>
+  </span>
+</div>
+
+<div class="chart" aria-hidden="true">
+  <div class="plot">
+    @for (tick of ticks(); track $index) {
+      <div class="grid" [class.baseline]="tick === 0" [style.bottom.%]="height(tick)">
+        <span class="tick number">{{ tick }}</span>
+      </div>
+    }
+
+    <div class="columns" (mouseleave)="active.set(null)">
+      @for (day of days(); track day.date.getTime(); let i = $index) {
+        <div class="day" [class.active]="active() === i" (mouseenter)="active.set(i)">
+          <span class="bar in" [style.height.%]="height(day.in)"></span>
+          <span class="bar out" [style.height.%]="height(day.out)"></span>
+
+          @if (active() === i) {
+            <div class="tooltip" [class]="tooltipAlign(i)">
+              <div class="tooltip-date">{{ day.date | date: 'd MMMM, EEEE' }}</div>
+              <div class="tooltip-row">
+                <span class="swatch in"></span>Giriş<strong class="number">{{ day.in }}</strong>
+              </div>
+              <div class="tooltip-row">
+                <span class="swatch out"></span>Çıkış<strong class="number">{{ day.out }}</strong>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- X ekseni: dar ekranda her iki günden biri yazılır -->
+  <div class="x-axis">
+    @for (day of days(); track day.date.getTime(); let odd = $odd) {
+      <span class="x-label number" [class.odd]="odd">{{ day.date | date: 'dd.MM' }}</span>
+    }
+  </div>
+</div>
+
+<!-- Ekran okuyucular için aynı veri tablo olarak -->
+<table class="visually-hidden">
+  <caption>
+    Son 14 günün günlük stok girişi ve çıkışı (adet)
+  </caption>
+  <thead>
+    <tr>
+      <th>Gün</th>
+      <th>Giriş</th>
+      <th>Çıkış</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (day of days(); track day.date.getTime()) {
+      <tr>
+        <td>{{ day.date | date: 'd MMMM' }}</td>
+        <td>{{ day.in }}</td>
+        <td>{{ day.out }}</td>
+      </tr>
+    }
+  </tbody>
+</table>

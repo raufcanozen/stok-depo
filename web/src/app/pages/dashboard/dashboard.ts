@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -6,12 +6,14 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { errorMessage } from '../../core/http/api-error';
+import { fetchAll } from '../../core/http/fetch-all';
 import { Product } from '../products/product.models';
 import { ProductsService } from '../products/products.service';
 import { ORDER_STATUS, PurchaseOrder } from '../purchase-orders/purchase-order.models';
 import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.service';
 import { MOVEMENT_LABELS, StockMovement } from '../stock-movements/stock-movement.models';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
+import { DayTotal, MovementChart } from './movement-chart';
 
 /** Dashboard'daki sayılar */
 interface Summary {
@@ -22,13 +24,15 @@ interface Summary {
   todayMovementCount: number;
 }
 
-/**
- * Genel bakış. Backend'de ayrı bir dashboard endpoint'i yok: sayılar mevcut liste
- * endpoint'lerinden limit=1 ile istenip meta.total okunarak alınır.
- */
+interface WarehouseValue {
+  name: string;
+  value: number;
+}
+const TREND_DAYS = 14;
+
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, RouterLink, NzSpinModule, NzTagModule],
+  imports: [CurrencyPipe, DatePipe, RouterLink, NzSpinModule, NzTagModule, MovementChart],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
 })
@@ -46,8 +50,68 @@ export class Dashboard {
   protected readonly recentMovements = signal<StockMovement[]>([]);
   protected readonly today = new Date();
 
+  /** Toplam stok değeri (stok × birim fiyat) ve depolara göre dağılımı */
+  protected readonly stockValue = signal<number | null>(null);
+  protected readonly warehouseValues = signal<WarehouseValue[]>([]);
+  /** Son 14 günün günlük giriş/çıkış toplamları */
+  protected readonly trend = signal<DayTotal[] | null>(null);
+
   constructor() {
     this.load();
+    this.loadTrends();
+  }
+
+  /**
+   * Toplu veriler: tüm ürünler ve son 14 günün giriş/çıkış hareketleri sayfa sayfa çekilir.
+   * Sayılar beklemesin diye ayrı yüklenir.
+   */
+  private loadTrends(): void {
+    const firstDay = new Date();
+    firstDay.setHours(0, 0, 0, 0);
+    firstDay.setDate(firstDay.getDate() - (TREND_DAYS - 1));
+    const since = { startDate: firstDay.toISOString() };
+
+    forkJoin({
+      products: fetchAll((page, limit) => this.products.list({ page, limit })),
+      ins: fetchAll((page, limit) => this.movements.list({ page, limit, ...since, type: 'IN' })),
+      outs: fetchAll((page, limit) => this.movements.list({ page, limit, ...since, type: 'OUT' })),
+    }).subscribe({
+      next: ({ products, ins, outs }) => {
+        // Stok değeri: depolara göre topla, büyükten küçüğe sırala
+        const byWarehouse = new Map<string, number>();
+        for (const p of products) {
+          const name = p.warehouse.name;
+          byWarehouse.set(name, (byWarehouse.get(name) ?? 0) + p.stock * p.price);
+        }
+        const values = [...byWarehouse].map(([name, value]) => ({ name, value }));
+        this.warehouseValues.set(values.sort((a, b) => b.value - a.value));
+        this.stockValue.set(values.reduce((sum, w) => sum + w.value, 0));
+
+        // Her gün için boş kayıt, sonra hareketler ilgili güne eklenir
+        const days: DayTotal[] = Array.from({ length: TREND_DAYS }, (_, i) => {
+          const date = new Date(firstDay);
+          date.setDate(firstDay.getDate() + i);
+          return { date, in: 0, out: 0 };
+        });
+        const dayIndex = (iso: string) =>
+          Math.round((new Date(iso).setHours(0, 0, 0, 0) - firstDay.getTime()) / 86_400_000);
+        for (const m of ins) {
+          const day = days[dayIndex(m.createdAt)];
+          if (day) day.in += m.quantity;
+        }
+        for (const m of outs) {
+          const day = days[dayIndex(m.createdAt)];
+          if (day) day.out += m.quantity;
+        }
+        this.trend.set(days);
+      },
+      error: (err: unknown) => this.message.error(errorMessage(err)),
+    });
+  }
+
+  protected share(w: WarehouseValue): number {
+    const top = this.warehouseValues()[0]?.value ?? 0;
+    return top > 0 ? (w.value / top) * 100 : 0;
   }
 
   private load(): void {
