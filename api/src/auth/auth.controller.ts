@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body,Controller,Get,HttpCode,HttpStatus,Post,UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -7,6 +7,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiTooManyRequestsResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -18,6 +19,7 @@ import { AuthResponseDto, UserResponseDto } from './dto/auth-response.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { AuthThrottlerGuard } from './guards/auth-throttler.guard.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -25,6 +27,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
+  @UseGuards(AuthThrottlerGuard)
+  @ApiTooManyRequestsResponse({ description: 'Dakikada 10 denemeden fazlası' })
   @Post('register')
   @ApiOperation({ summary: 'Kullanıcı kaydı (yeni kullanıcılar VIEWER rolüyle başlar)' })
   @ApiCreatedResponse({ type: AuthResponseDto })
@@ -35,6 +39,8 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(AuthThrottlerGuard)
+  @ApiTooManyRequestsResponse({ description: 'Dakikada 10 denemeden fazlası' })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Giriş yapma: access + refresh token döndürür' })
@@ -45,6 +51,8 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(AuthThrottlerGuard)
+  @ApiTooManyRequestsResponse({ description: 'Dakikada 10 denemeden fazlası' })
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Yeni access token alma (refresh token da yenilenir)' })

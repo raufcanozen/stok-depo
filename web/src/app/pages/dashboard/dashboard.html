@@ -6,7 +6,7 @@
 @if (summary(); as s) {
   <!-- Özet sayılar: en solda öne çıkan sayı (kritik stok), yanında diğerleri -->
   <section class="kpis">
-    <a class="kpi hero" routerLink="/products">
+    <a class="kpi hero" routerLink="/products" [queryParams]="{ lowStock: true }">
       <span class="kpi-value">{{ s.lowStockCount }}</span>
       <span class="kpi-label">Kritik stoktaki ürün</span>
     </a>
@@ -14,62 +14,62 @@
       <span class="kpi-value">{{ s.productCount }}</span>
       <span class="kpi-label">Toplam ürün</span>
     </a>
-    <a class="kpi" routerLink="/purchase-orders">
+    <a class="kpi" routerLink="/purchase-orders" [queryParams]="{ status: 'PENDING' }">
       <span class="kpi-value">{{ s.pendingOrderCount }}</span>
       <span class="kpi-label">Onay bekleyen sipariş</span>
     </a>
-    <a class="kpi" routerLink="/purchase-orders">
+    <a class="kpi" routerLink="/purchase-orders" [queryParams]="{ status: 'APPROVED' }">
       <span class="kpi-value">{{ s.approvedOrderCount }}</span>
       <span class="kpi-label">Teslim bekleyen sipariş</span>
     </a>
-    <a class="kpi" routerLink="/stock-movements">
+    <a class="kpi" routerLink="/stock-movements" [queryParams]="todayRange">
       <span class="kpi-value">{{ s.todayMovementCount }}</span>
       <span class="kpi-label">Bugünkü stok hareketi</span>
     </a>
   </section>
 
+  <!-- Stok değeri ve son 14 günün hareketleri -->
+  <div class="columns trends">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Stok değeri</h2>
+        <span class="muted small">stok × birim fiyat</span>
+      </div>
+      @if (stockValue() !== null) {
+        <p class="value">{{ stockValue() | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}</p>
+        @for (w of warehouseValues(); track w.name) {
+          <div class="value-row">
+            <span class="value-name">{{ w.name }}</span>
+            <span class="value-bar"><span [style.width.%]="share(w)"></span></span>
+            <span class="value-figure">{{
+              w.value | currency: 'TRY' : 'symbol-narrow' : '1.0-0'
+            }}</span>
+          </div>
+        }
+      } @else {
+        <div class="loading small-loading"><nz-spin nzSimple /></div>
+      }
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Son 14 gün</h2>
+        <span class="muted small">günlük giriş ve çıkış (adet)</span>
+      </div>
+      @if (trend(); as days) {
+        <app-movement-chart [days]="days" />
+      } @else {
+        <div class="loading small-loading"><nz-spin nzSimple /></div>
+      }
+    </section>
+  </div>
+
   <div class="columns">
-    <!-- Stok değeri ve son 14 günün hareketleri -->
-    <div class="columns trends">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Stok değeri</h2>
-          <span class="muted small">stok × birim fiyat</span>
-        </div>
-        @if (stockValue() !== null) {
-          <p class="value">{{ stockValue() | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}</p>
-          @for (w of warehouseValues(); track w.name) {
-            <div class="value-row">
-              <span class="value-name">{{ w.name }}</span>
-              <span class="value-bar"><span [style.width.%]="share(w)"></span></span>
-              <span class="value-figure">{{
-                w.value | currency: 'TRY' : 'symbol-narrow' : '1.0-0'
-              }}</span>
-            </div>
-          }
-        } @else {
-          <div class="loading small-loading"><nz-spin nzSimple /></div>
-        }
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Son 14 gün</h2>
-          <span class="muted small">günlük giriş ve çıkış (adet)</span>
-        </div>
-        @if (trend(); as days) {
-          <app-movement-chart [days]="days" />
-        } @else {
-          <div class="loading small-loading"><nz-spin nzSimple /></div>
-        }
-      </section>
-    </div>
-
     <!-- Kritik stok: her ürün için stok / kritik seviye oranı -->
     <section class="panel">
       <div class="panel-head">
         <h2>Kritik stok</h2>
-        <a routerLink="/products">Tüm ürünler</a>
+        <a routerLink="/products" [queryParams]="{ lowStock: true }">Tümünü gör</a>
       </div>
       @for (p of lowStock(); track p.id) {
         <a class="meter-row" [routerLink]="['/products', p.id]">

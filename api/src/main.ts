@@ -37,6 +37,7 @@ const SWAGGER_DESCRIPTION = `
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   setupApp(app);
+  app.enableShutdownHooks();
 
   // Swagger dokümantasyonu: http://localhost:3000/api/docs
   const swaggerConfig = new DocumentBuilder()

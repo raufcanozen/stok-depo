@@ -1,14 +1,17 @@
 <app-page-header title="Kullanıcılar" [total]="total()">
-  <nz-input-wrapper class="search">
-    <nz-icon nzInputPrefix nzType="search" />
-    <input #search nz-input placeholder="Ad veya e-posta" (input)="onSearch(search.value)" />
-  </nz-input-wrapper>
+  <app-search-input
+    class="search"
+    placeholder="Ad veya e-posta"
+    [value]="query().search"
+    (search)="onSearch($event)"
+  />
   <button nz-button nzType="primary" (click)="openCreate()">
     <nz-icon nzType="plus" />
     Yeni kullanıcı
   </button>
 </app-page-header>
 
+<!-- Filtreler -->
 <div class="filters">
   <nz-select
     class="filter"
@@ -43,11 +46,28 @@
 >
   <thead>
     <tr>
-      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('name', $event)">Ad soyad</th>
-      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('email', $event)">E-posta</th>
+      <th
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('name')"
+        (nzSortOrderChange)="onSort('name', $event)"
+      >
+        Ad soyad
+      </th>
+      <th
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('email')"
+        (nzSortOrderChange)="onSort('email', $event)"
+      >
+        E-posta
+      </th>
       <th nzWidth="150px">Rol</th>
       <th nzWidth="110px">Aktif</th>
-      <th nzWidth="130px" [nzSortFn]="true" (nzSortOrderChange)="onSort('createdAt', $event)">
+      <th
+        nzWidth="130px"
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('createdAt')"
+        (nzSortOrderChange)="onSort('createdAt', $event)"
+      >
         Kayıt tarihi
       </th>
       <th nzWidth="100px" nzRight>İşlemler</th>
@@ -69,6 +89,10 @@
           </nz-tag>
         </td>
         <td>
+          <!--
+            nzControl: anahtar kendi kendine değişmez, sonucu backend belirler.
+            Pasifleştirirken onay sorulur; aktifleştirirken (nzCondition) sorulmaz.
+          -->
           <nz-switch
             [ngModel]="user.isActive"
             [nzControl]="true"

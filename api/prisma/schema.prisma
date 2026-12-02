@@ -49,6 +49,7 @@ model User {
   refreshTokens  RefreshToken[]
   stockMovements StockMovement[]
   purchaseOrders PurchaseOrder[]
+  auditLogs      AuditLog[]
 
   @@map("users")
 }
@@ -153,7 +154,7 @@ model StockMovement {
   user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
 
-  @@index([productId])
+  @@index([productId,createdAt])
   @@index([userId])
   @@index([purchaseOrderId])
   @@index([createdAt])
@@ -200,4 +201,30 @@ model PurchaseOrderItem {
   @@index([purchaseOrderId])
   @@index([productId])
   @@map("purchase_order_items")
+}
+
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+
+  userId     Int?     @map("user_id")
+
+  requestId  String   @map("request_id") @db.VarChar(36)
+  method     String   @db.VarChar(10)
+  path       String   @db.VarChar(255)
+  
+  entity     String   @db.VarChar(50)
+  entityId   Int?     @map("entity_id")
+  statusCode Int      @map("status_code")
+
+  body       Json?
+  ip         String?  @db.VarChar(64)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([userId])
+  @@map("audit_logs")
 }

@@ -1,5 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -11,7 +12,9 @@ import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
 import { ListQuery } from '../../core/http/paginated';
+import { listState } from '../../core/http/list-state';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { SearchInput } from '../../shared/search-input/search-input';
 import { Supplier } from './supplier.models';
 import { SuppliersService } from './suppliers.service';
 
@@ -27,6 +30,7 @@ import { SuppliersService } from './suppliers.service';
     NzPopconfirmModule,
     NzTableModule,
     PageHeader,
+    SearchInput,
   ],
   templateUrl: './suppliers.html',
   styleUrl: './suppliers.css',
@@ -41,24 +45,31 @@ export class Suppliers {
   protected readonly canDelete = this.auth.hasRole('ADMIN');
 
   // ---- Liste ----
-  protected readonly query = signal<ListQuery>({
+  protected readonly list = listState<ListQuery>({
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
+  protected readonly query = this.list.query;
   protected readonly rows = signal<Supplier[]>([]);
   protected readonly total = signal<number | null>(null);
   protected readonly loading = signal(false);
-  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
+  private loadSub?: Subscription;
 
   constructor() {
-    this.load();
+    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
+    effect(() => {
+      this.query();
+      untracked(() => this.load());
+    });
   }
 
   protected load(): void {
     this.loading.set(true);
-    this.service.list(this.query()).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list(this.query()).subscribe({
       next: (res) => {
         this.rows.set(res.data);
         this.total.set(res.meta.total);
@@ -72,8 +83,8 @@ export class Suppliers {
   }
 
   private setQuery(change: Partial<ListQuery>): void {
-    this.query.update((q) => ({ ...q, ...change }));
-    this.load();
+    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
+    if (!this.list.set(change)) this.load();
   }
 
   protected onPageChange(page: number): void {
@@ -85,6 +96,8 @@ export class Suppliers {
   }
 
   protected onSort(sortBy: string, order: NzTableSortOrder): void {
+    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
+    if (!order && this.query().sortBy !== sortBy) return;
     this.setQuery(
       order
         ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
@@ -92,9 +105,8 @@ export class Suppliers {
     );
   }
 
-  protected onSearch(value: string): void {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.setQuery({ search: value.trim(), page: 1 }), 300);
+  protected onSearch(search: string): void {
+    this.setQuery({ search, page: 1 });
   }
 
   // ---- Ekleme / düzenleme penceresi ----

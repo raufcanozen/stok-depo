@@ -1,8 +1,10 @@
 <app-page-header title="Kategoriler" [total]="total()">
-  <nz-input-wrapper class="search">
-    <nz-icon nzInputPrefix nzType="search" />
-    <input #search nz-input placeholder="Ada göre ara" (input)="onSearch(search.value)" />
-  </nz-input-wrapper>
+  <app-search-input
+    class="search"
+    placeholder="Ada göre ara"
+    [value]="query().search"
+    (search)="onSearch($event)"
+  />
   @if (canEdit) {
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />
@@ -26,10 +28,21 @@
 >
   <thead>
     <tr>
-      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('name', $event)">Ad</th>
+      <th
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('name')"
+        (nzSortOrderChange)="onSort('name', $event)"
+      >
+        Ad
+      </th>
       <th>Açıklama</th>
       <th nzAlign="right" nzWidth="120px">Ürün sayısı</th>
-      <th nzWidth="150px" [nzSortFn]="true" (nzSortOrderChange)="onSort('createdAt', $event)">
+      <th
+        nzWidth="150px"
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('createdAt')"
+        (nzSortOrderChange)="onSort('createdAt', $event)"
+      >
         Eklenme tarihi
       </th>
       @if (canEdit) {

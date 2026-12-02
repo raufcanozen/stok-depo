@@ -1,5 +1,5 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import {
   FormControl,
   FormsModule,
@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -24,7 +24,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { dateStamp, downloadCsv } from '../../core/export/csv';
 import { errorMessage } from '../../core/http/api-error';
 import { fetchAll } from '../../core/http/fetch-all';
+import { listState } from '../../core/http/list-state';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { SearchInput } from '../../shared/search-input/search-input';
 import { CategoriesService } from '../categories/categories.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { Product, ProductQuery } from './product.models';
@@ -52,6 +54,7 @@ const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
     NzSelectModule,
     NzTableModule,
     PageHeader,
+    SearchInput,
   ],
   templateUrl: './products.html',
   styleUrl: './products.css',
@@ -72,25 +75,32 @@ export class Products {
   protected readonly warehouseOptions = signal<NzSelectOptionInterface[]>([]);
 
   // ---- Liste ----
-  protected readonly query = signal<ProductQuery>({
+  protected readonly list = listState<ProductQuery>({
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
+  protected readonly query = this.list.query;
   protected readonly rows = signal<Product[]>([]);
   protected readonly total = signal<number | null>(null);
   protected readonly loading = signal(false);
-  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
+  private loadSub?: Subscription;
 
   constructor() {
-    this.load();
+    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
+    effect(() => {
+      this.query();
+      untracked(() => this.load());
+    });
     this.loadOptions();
   }
 
   protected load(): void {
     this.loading.set(true);
-    this.service.list(this.query()).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list(this.query()).subscribe({
       next: (res) => {
         this.rows.set(res.data);
         this.total.set(res.meta.total);
@@ -116,8 +126,8 @@ export class Products {
   }
 
   private setQuery(change: Partial<ProductQuery>): void {
-    this.query.update((q) => ({ ...q, ...change }));
-    this.load();
+    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
+    if (!this.list.set(change)) this.load();
   }
 
   protected onPageChange(page: number): void {
@@ -129,6 +139,8 @@ export class Products {
   }
 
   protected onSort(sortBy: string, order: NzTableSortOrder): void {
+    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
+    if (!order && this.query().sortBy !== sortBy) return;
     this.setQuery(
       order
         ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
@@ -136,9 +148,8 @@ export class Products {
     );
   }
 
-  protected onSearch(value: string): void {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.setQuery({ search: value.trim(), page: 1 }), 300);
+  protected onSearch(search: string): void {
+    this.setQuery({ search, page: 1 });
   }
 
   /** Filtre değişince ilk sayfaya dönülür. Seçim temizlenirse değer null gelir. */
@@ -185,6 +196,7 @@ export class Products {
       },
     });
   }
+
   /** Stok kritik seviyede veya altında mı? (backend'deki lowStock filtresiyle aynı kural) */
   protected isLowStock(product: Product): boolean {
     return product.stock <= product.criticalStock;

@@ -11,7 +11,6 @@ export interface Paginated<T> {
   };
 }
 
-/** Tüm liste endpoint'lerinde ortak sorgu parametreleri (PaginationQueryDto) */
 export interface ListQuery {
   page: number;
   limit: number;
@@ -19,12 +18,11 @@ export interface ListQuery {
   sortBy?: string;
   order?: 'asc' | 'desc';
 }
-
-/** Boş değerleri atarak HttpClient'ın params seçeneğine çevirir */
+/** Boş değerleri atarak HttpClient'ın params seçeneğine çevirir. Metinlerin baş/son boşlukları silinir. */
 export function toParams(query: object): Record<string, string | number | boolean> {
   return Object.fromEntries(
-    Object.entries(query).filter(
-      ([, value]) => value !== undefined && value !== null && value !== '',
-    ),
+    Object.entries(query)
+      .map(([key, value]) => [key, typeof value === 'string' ? value.trim() : value])
+      .filter(([, value]) => value !== undefined && value !== null && value !== ''),
   );
 }

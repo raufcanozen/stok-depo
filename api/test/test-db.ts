@@ -14,7 +14,7 @@ export function createTestPrisma(): PrismaService {
 export async function resetDb(prisma: PrismaService): Promise<void> {
   await prisma.$executeRaw`
     TRUNCATE users, refresh_tokens, categories, warehouses, suppliers, products,
-             stock_movements, purchase_orders, purchase_order_items
+             stock_movements, purchase_orders, purchase_order_items,audit_logs
     RESTART IDENTITY CASCADE`;
 }
 
@@ -41,7 +41,7 @@ export async function seedBasics(prisma: PrismaService) {
   return { manager, staff, supplier, mouse, keyboard };
 }
 
-/** Bir ürünün o anki stoğu */
+
 export async function stockOf(prisma: PrismaService, productId: number): Promise<number> {
   const product = await prisma.product.findUniqueOrThrow({ where: { id: productId } });
   return product.stock;

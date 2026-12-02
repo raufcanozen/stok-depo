@@ -49,6 +49,10 @@ export class Dashboard {
   protected readonly openOrders = signal<PurchaseOrder[]>([]);
   protected readonly recentMovements = signal<StockMovement[]>([]);
   protected readonly today = new Date();
+  protected readonly todayRange = {
+    startDate: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(),
+    endDate: new Date(new Date().setHours(23, 59, 59, 999)).toISOString(),
+  };
 
   /** Toplam stok değeri (stok × birim fiyat) ve depolara göre dağılımı */
   protected readonly stockValue = signal<number | null>(null);

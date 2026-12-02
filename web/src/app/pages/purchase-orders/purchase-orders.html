@@ -1,13 +1,10 @@
 <app-page-header title="Satın alma siparişleri" [total]="total()">
-  <nz-input-wrapper class="search">
-    <nz-icon nzInputPrefix nzType="search" />
-    <input
-      #search
-      nz-input
-      placeholder="Sipariş no veya tedarikçi"
-      (input)="onSearch(search.value)"
-    />
-  </nz-input-wrapper>
+  <app-search-input
+    class="search"
+    placeholder="Sipariş no veya tedarikçi"
+    [value]="query().search"
+    (search)="onSearch($event)"
+  />
   @if (canCreate) {
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />
@@ -60,14 +57,25 @@
         nzAlign="right"
         nzWidth="140px"
         [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('totalAmount')"
         (nzSortOrderChange)="onSort('totalAmount', $event)"
       >
         Toplam
       </th>
-      <th nzWidth="140px" [nzSortFn]="true" (nzSortOrderChange)="onSort('expectedDate', $event)">
+      <th
+        nzWidth="140px"
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('expectedDate')"
+        (nzSortOrderChange)="onSort('expectedDate', $event)"
+      >
         Beklenen
       </th>
-      <th nzWidth="130px" [nzSortFn]="true" (nzSortOrderChange)="onSort('createdAt', $event)">
+      <th
+        nzWidth="130px"
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('createdAt')"
+        (nzSortOrderChange)="onSort('createdAt', $event)"
+      >
         Oluşturma
       </th>
     </tr>

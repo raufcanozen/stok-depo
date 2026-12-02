@@ -1,13 +1,10 @@
 <app-page-header title="Tedarikçiler" [total]="total()">
-  <nz-input-wrapper class="search">
-    <nz-icon nzInputPrefix nzType="search" />
-    <input
-      #search
-      nz-input
-      placeholder="Ad, e-posta veya vergi no"
-      (input)="onSearch(search.value)"
-    />
-  </nz-input-wrapper>
+  <app-search-input
+    class="search"
+    placeholder="Ad, e-posta veya vergi no"
+    [value]="query().search"
+    (search)="onSearch($event)"
+  />
   @if (canEdit) {
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />
@@ -31,7 +28,13 @@
 >
   <thead>
     <tr>
-      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('name', $event)">Ad</th>
+      <th
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('name')"
+        (nzSortOrderChange)="onSort('name', $event)"
+      >
+        Ad
+      </th>
       <th nzWidth="130px">Vergi no</th>
       <th>E-posta</th>
       <th nzWidth="150px">Telefon</th>

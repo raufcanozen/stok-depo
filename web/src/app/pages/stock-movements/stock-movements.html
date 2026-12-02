@@ -1,8 +1,10 @@
 <app-page-header title="Stok hareketleri" [total]="total()">
-  <nz-input-wrapper class="search">
-    <nz-icon nzInputPrefix nzType="search" />
-    <input #search nz-input placeholder="Ürün adı veya SKU" (input)="onSearch(search.value)" />
-  </nz-input-wrapper>
+  <app-search-input
+    class="search"
+    placeholder="Ürün adı veya SKU"
+    [value]="query().search"
+    (search)="onSearch($event)"
+  />
   <button nz-button [nzLoading]="exporting()" [disabled]="!total()" (click)="exportCsv()">
     <nz-icon nzType="download" />
     CSV indir
@@ -15,6 +17,7 @@
   }
 </app-page-header>
 
+<!-- Filtreler -->
 <div class="filters">
   <nz-select
     class="filter"

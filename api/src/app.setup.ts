@@ -1,18 +1,23 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { requestLogger } from './common/middleware/request-logger.middleware.js';
 
-/**
- * Uygulamanın genel ayarları. main.ts ve e2e testleri AYNI ayarları kullansın diye tek yerde.
- * (Testte farklı ayar olursa test, gerçek uygulamayı değil başka bir şeyi test etmiş olur.)
- */
+
 export function setupApp(app: INestApplication): void {
   app.setGlobalPrefix('api');
+
+  
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
+
+  
+  app.use(requestLogger);
 
   // Gelen istek gövdelerini DTO kurallarına göre doğrula
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true, // DTO'da olmayan alanları at
-      forbidNonWhitelisted: true, // ...ya da hata ver
+      whitelist: true, 
+      forbidNonWhitelisted: true, 
       transform: true, // "5" gibi string'leri DTO'daki tipe (number) çevir
     }),
   );

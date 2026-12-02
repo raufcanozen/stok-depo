@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import {
   FormControl,
   FormsModule,
@@ -7,6 +7,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -21,7 +22,9 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { ROLE_LABELS, Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
+import { listState } from '../../core/http/list-state';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { SearchInput } from '../../shared/search-input/search-input';
 import { ManagedUser, UserQuery } from './user.models';
 import { UsersService } from './users.service';
 
@@ -46,6 +49,7 @@ const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)/;
     NzTableModule,
     NzTagModule,
     PageHeader,
+    SearchInput,
   ],
   templateUrl: './users.html',
   styleUrl: './users.css',
@@ -68,26 +72,33 @@ export class Users {
   ];
 
   // ---- Liste ----
-  protected readonly query = signal<UserQuery>({
+  protected readonly list = listState<UserQuery>({
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
+  protected readonly query = this.list.query;
   protected readonly rows = signal<ManagedUser[]>([]);
   protected readonly total = signal<number | null>(null);
   protected readonly loading = signal(false);
   /** Aktiflik anahtarı değiştirilen kullanıcı (yükleniyor göstergesi için) */
   protected readonly toggling = signal<number | null>(null);
-  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
+  private loadSub?: Subscription;
 
   constructor() {
-    this.load();
+    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
+    effect(() => {
+      this.query();
+      untracked(() => this.load());
+    });
   }
 
   protected load(): void {
     this.loading.set(true);
-    this.service.list(this.query()).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list(this.query()).subscribe({
       next: (res) => {
         this.rows.set(res.data);
         this.total.set(res.meta.total);
@@ -101,8 +112,8 @@ export class Users {
   }
 
   private setQuery(change: Partial<UserQuery>): void {
-    this.query.update((q) => ({ ...q, ...change }));
-    this.load();
+    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
+    if (!this.list.set(change)) this.load();
   }
 
   protected onPageChange(page: number): void {
@@ -114,6 +125,8 @@ export class Users {
   }
 
   protected onSort(sortBy: string, order: NzTableSortOrder): void {
+    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
+    if (!order && this.query().sortBy !== sortBy) return;
     this.setQuery(
       order
         ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
@@ -121,9 +134,8 @@ export class Users {
     );
   }
 
-  protected onSearch(value: string): void {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.setQuery({ search: value.trim(), page: 1 }), 300);
+  protected onSearch(search: string): void {
+    this.setQuery({ search, page: 1 });
   }
 
   protected onRoleFilter(role: Role | null): void {

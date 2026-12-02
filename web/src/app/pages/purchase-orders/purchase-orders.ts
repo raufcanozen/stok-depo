@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -9,7 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -23,7 +23,9 @@ import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
+import { listState } from '../../core/http/list-state';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { SearchInput } from '../../shared/search-input/search-input';
 import { ProductsService } from '../products/products.service';
 import { SuppliersService } from '../suppliers/suppliers.service';
 import {
@@ -59,6 +61,7 @@ function toDateString(date: Date): string {
     NzTableModule,
     NzTagModule,
     PageHeader,
+    SearchInput,
   ],
   templateUrl: './purchase-orders.html',
   styleUrl: './purchase-orders.css',
@@ -83,20 +86,23 @@ export class PurchaseOrders {
   protected readonly productOptions = signal<NzSelectOptionInterface[]>([]);
 
   // ---- Liste ----
-  protected readonly query = signal<PurchaseOrderQuery>({
+  protected readonly list = listState<PurchaseOrderQuery>({
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
+  protected readonly query = this.list.query;
   protected readonly rows = signal<PurchaseOrder[]>([]);
   protected readonly total = signal<number | null>(null);
   protected readonly loading = signal(false);
-  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
+  private loadSub?: Subscription;
 
   protected load(): void {
     this.loading.set(true);
-    this.service.list(this.query()).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list(this.query()).subscribe({
       next: (res) => {
         this.rows.set(res.data);
         this.total.set(res.meta.total);
@@ -124,8 +130,8 @@ export class PurchaseOrders {
   }
 
   private setQuery(change: Partial<PurchaseOrderQuery>): void {
-    this.query.update((q) => ({ ...q, ...change }));
-    this.load();
+    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
+    if (!this.list.set(change)) this.load();
   }
 
   protected onPageChange(page: number): void {
@@ -137,6 +143,8 @@ export class PurchaseOrders {
   }
 
   protected onSort(sortBy: string, order: NzTableSortOrder): void {
+    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
+    if (!order && this.query().sortBy !== sortBy) return;
     this.setQuery(
       order
         ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
@@ -144,9 +152,8 @@ export class PurchaseOrders {
     );
   }
 
-  protected onSearch(value: string): void {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.setQuery({ search: value.trim(), page: 1 }), 300);
+  protected onSearch(search: string): void {
+    this.setQuery({ search, page: 1 });
   }
 
   protected onStatusFilter(status: OrderStatus | null): void {
@@ -207,7 +214,11 @@ export class PurchaseOrders {
   });
 
   constructor() {
-    this.load();
+    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
+    effect(() => {
+      this.query();
+      untracked(() => this.load());
+    });
     this.loadOptions();
   }
 

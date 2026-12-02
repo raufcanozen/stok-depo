@@ -1,8 +1,10 @@
 <app-page-header title="Ürünler" [total]="total()">
-  <nz-input-wrapper class="search">
-    <nz-icon nzInputPrefix nzType="search" />
-    <input #search nz-input placeholder="Ad veya SKU ile ara" (input)="onSearch(search.value)" />
-  </nz-input-wrapper>
+  <app-search-input
+    class="search"
+    placeholder="Ad veya SKU ile ara"
+    [value]="query().search"
+    (search)="onSearch($event)"
+  />
   <button nz-button [nzLoading]="exporting()" [disabled]="!total()" (click)="exportCsv()">
     <nz-icon nzType="download" />
     CSV indir
@@ -59,14 +61,28 @@
 >
   <thead>
     <tr>
-      <th nzWidth="140px" [nzSortFn]="true" (nzSortOrderChange)="onSort('sku', $event)">SKU</th>
-      <th [nzSortFn]="true" (nzSortOrderChange)="onSort('name', $event)">Ad</th>
+      <th
+        nzWidth="140px"
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('sku')"
+        (nzSortOrderChange)="onSort('sku', $event)"
+      >
+        SKU
+      </th>
+      <th
+        [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('name')"
+        (nzSortOrderChange)="onSort('name', $event)"
+      >
+        Ad
+      </th>
       <th nzWidth="150px">Kategori</th>
       <th nzWidth="150px">Depo</th>
       <th
         nzAlign="right"
         nzWidth="120px"
         [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('stock')"
         (nzSortOrderChange)="onSort('stock', $event)"
       >
         Stok
@@ -75,6 +91,7 @@
         nzAlign="right"
         nzWidth="130px"
         [nzSortFn]="true"
+        [nzSortOrder]="list.sortOrder('price')"
         (nzSortOrderChange)="onSort('price', $event)"
       >
         Fiyat

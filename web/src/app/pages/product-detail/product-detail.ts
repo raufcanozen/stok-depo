@@ -17,6 +17,7 @@ import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
+import { lastListParams } from '../../core/http/list-state';
 import { Product } from '../products/product.models';
 import { ProductsService } from '../products/products.service';
 import {
@@ -55,6 +56,7 @@ export class ProductDetail {
   private readonly movementsService = inject(StockMovementsService);
   private readonly message = inject(NzMessageService);
   protected readonly auth = inject(AuthService);
+  protected readonly backParams = lastListParams('/products');
   protected readonly labels = MOVEMENT_LABELS;
 
   /** Adres çubuğundaki id (/products/5 → 5) */

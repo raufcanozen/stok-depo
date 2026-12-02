@@ -13,6 +13,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
+import { lastListParams } from '../../core/http/list-state';
 import {
   ALLOWED_TRANSITIONS,
   ORDER_STATUS,
@@ -44,6 +45,7 @@ export class PurchaseOrderDetail {
   private readonly service = inject(PurchaseOrdersService);
   private readonly message = inject(NzMessageService);
   private readonly auth = inject(AuthService);
+  protected readonly backParams = lastListParams('/products');
   protected readonly status = ORDER_STATUS;
 
   private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
@@ -52,11 +54,6 @@ export class PurchaseOrderDetail {
   protected readonly notFound = signal(false);
   protected readonly updating = signal<OrderStatus | null>(null);
 
-  /**
-   * Görünecek durum butonları: hem siparişin şu anki durumundan geçilebilen
-   * hem de kullanıcının rolünün izin verdiği durumlar.
-   * Personel yalnızca teslim alabilir (backend'deki kuralla aynı).
-   */
   protected readonly actions = computed(() => {
     const order = this.order();
     if (!order) return [];
@@ -67,7 +64,6 @@ export class PurchaseOrderDetail {
     );
   });
 
-  /** Buton yazıları ve onay soruları */
   protected readonly actionText: Record<OrderStatus, { button: string; confirm: string }> = {
     PENDING: { button: '', confirm: '' },
     APPROVED: { button: 'Onayla', confirm: 'Sipariş onaylansın mı?' },

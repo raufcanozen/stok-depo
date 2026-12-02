@@ -14,3 +14,21 @@ body {
   color: var(--ink);
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
+
+.content > router-outlet + * {
+  display: block;
+  animation: page-in 160ms ease-out;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content > router-outlet + * {
+    animation: none;
+  }
+}

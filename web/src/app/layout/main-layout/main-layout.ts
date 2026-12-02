@@ -1,5 +1,7 @@
-import { Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
@@ -47,4 +49,18 @@ export class MainLayout {
   protected readonly menu = computed(() =>
     MENU.filter((item) => !item.roles || this.auth.hasRole(...item.roles)),
   );
+  /** Yan menü kapalı mı? Geniş ekranda NG-ZORRO açık tutar, dar ekranda kapatır. */
+  protected readonly collapsed = signal(false);
+
+  constructor() {
+    // Dar ekranda bir sayfaya geçilince menü kendiliğinden kapanır (içeriği örtmesin)
+    inject(Router)
+      .events.pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        if (window.matchMedia('(max-width: 991.98px)').matches) this.collapsed.set(true);
+      });
+  }
 }

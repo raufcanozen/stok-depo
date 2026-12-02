@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -9,6 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -23,7 +24,9 @@ import { AuthService } from '../../core/auth/auth.service';
 import { dateStamp, downloadCsv } from '../../core/export/csv';
 import { errorMessage } from '../../core/http/api-error';
 import { fetchAll } from '../../core/http/fetch-all';
+import { listState } from '../../core/http/list-state';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { SearchInput } from '../../shared/search-input/search-input';
 import { ProductsService } from '../products/products.service';
 import {
   MOVEMENT_LABELS,
@@ -51,6 +54,7 @@ import { StockMovementsService } from './stock-movements.service';
     NzSelectModule,
     NzTableModule,
     PageHeader,
+    SearchInput,
   ],
   templateUrl: './stock-movements.html',
   styleUrl: './stock-movements.css',
@@ -77,24 +81,31 @@ export class StockMovements {
   protected readonly productOptions = signal<NzSelectOptionInterface[]>([]);
 
   // ---- Liste ----
-  protected readonly query = signal<StockMovementQuery>({
+  protected readonly list = listState<StockMovementQuery>({
     page: 1,
     limit: 20,
     sortBy: 'createdAt',
     order: 'desc',
   });
+  protected readonly query = this.list.query;
   protected readonly rows = signal<StockMovement[]>([]);
   protected readonly total = signal<number | null>(null);
   protected readonly loading = signal(false);
-  protected readonly dateRange = signal<Date[]>([]);
-  private searchTimer?: ReturnType<typeof setTimeout>;
+  /** Tarih seçicide görünen aralık, sorgudaki tarihlerden */
+  protected readonly dateRange = computed(() => {
+    const { startDate, endDate } = this.query();
+    return startDate && endDate ? [new Date(startDate), new Date(endDate)] : [];
+  });
+  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
+  private loadSub?: Subscription;
 
   /** Gelecek tarihler seçilemez */
   protected readonly disableFuture = (date: Date): boolean => date > new Date();
 
   protected load(): void {
     this.loading.set(true);
-    this.service.list(this.query()).subscribe({
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.service.list(this.query()).subscribe({
       next: (res) => {
         this.rows.set(res.data);
         this.total.set(res.meta.total);
@@ -119,8 +130,8 @@ export class StockMovements {
   }
 
   private setQuery(change: Partial<StockMovementQuery>): void {
-    this.query.update((q) => ({ ...q, ...change }));
-    this.load();
+    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
+    if (!this.list.set(change)) this.load();
   }
 
   protected onPageChange(page: number): void {
@@ -135,9 +146,8 @@ export class StockMovements {
     this.setQuery({ order: order === 'ascend' ? 'asc' : 'desc' });
   }
 
-  protected onSearch(value: string): void {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.setQuery({ search: value.trim(), page: 1 }), 300);
+  protected onSearch(search: string): void {
+    this.setQuery({ search, page: 1 });
   }
 
   protected onTypeFilter(type: MovementType | null): void {
@@ -150,7 +160,6 @@ export class StockMovements {
 
   /** Seçilen günlerin tamamı dahil: başlangıç 00:00, bitiş 23:59 */
   protected onDateRange(range: Date[] | null): void {
-    this.dateRange.set(range ?? []);
     const [start, end] = range ?? [];
     this.setQuery({
       startDate: start ? new Date(new Date(start).setHours(0, 0, 0, 0)).toISOString() : undefined,
@@ -233,7 +242,11 @@ export class StockMovements {
   });
 
   constructor() {
-    this.load();
+    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
+    effect(() => {
+      this.query();
+      untracked(() => this.load());
+    });
     this.loadProducts();
 
     // Sayımda girilen değer "gerçek stok" olduğu için 0 olabilir; giriş/çıkışta en az 1
