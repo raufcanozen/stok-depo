@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { createTestPrisma, resetDb, seedBasics, stockOf } from '../../test/test-db.js';
 import { MovementType, PurchaseOrderStatus, Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StockLedgerService } from '../stock-movements/stock-ledger.service.js';
 import { PurchaseOrdersService } from './purchase-orders.service.js';
 
 const { APPROVED, RECEIVED, CANCELLED } = PurchaseOrderStatus;
@@ -15,7 +16,7 @@ describe('PurchaseOrdersService (gerçek veritabanı)', () => {
 
   beforeAll(() => {
     prisma = createTestPrisma();
-    service = new PurchaseOrdersService(prisma);
+    service = new PurchaseOrdersService(prisma, new StockLedgerService());
   });
 
   beforeEach(async () => {

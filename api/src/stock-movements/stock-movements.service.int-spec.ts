@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { createTestPrisma, resetDb, seedBasics, stockOf } from '../../test/test-db.js';
-import { MovementType } from '../generated/prisma/enums.js';
+import { MovementType, Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StockLedgerService } from './stock-ledger.service.js';
 import { StockMovementsService } from './stock-movements.service.js';
 
 describe('StockMovementsService (gerçek veritabanı)', () => {
@@ -11,7 +12,7 @@ describe('StockMovementsService (gerçek veritabanı)', () => {
 
   beforeAll(() => {
     prisma = createTestPrisma();
-    service = new StockMovementsService(prisma);
+    service = new StockMovementsService(prisma, new StockLedgerService());
   });
 
   beforeEach(async () => {
@@ -90,14 +91,17 @@ describe('StockMovementsService (gerçek veritabanı)', () => {
   describe('POST /stock-movements (create)', () => {
     it('giriş/çıkışta quantity 0 kabul edilmez', async () => {
       await expect(
-        service.create({ productId: data.mouse.id, type: MovementType.IN, quantity: 0 }, data.staff.id),
+        service.create(
+          { productId: data.mouse.id, type: MovementType.IN, quantity: 0 },
+          { id: data.staff.id, role: Role.STAFF },
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('sayım düzeltmesi stoğu sayılan değere eşitler ve farkı kaydeder', async () => {
       const movement = await service.create(
         { productId: data.mouse.id, type: MovementType.ADJUSTMENT, quantity: 7, note: 'Sayım' },
-        data.manager.id,
+        { id: data.manager.id, role: Role.WAREHOUSE_MANAGER },
       );
 
       expect(movement).toMatchObject({
@@ -109,11 +113,21 @@ describe('StockMovementsService (gerçek veritabanı)', () => {
       expect(await stockOf(prisma, data.mouse.id)).toBe(7);
     });
 
+    it('personel sayım düzeltmesi yapamaz', async () => {
+      await expect(
+        service.create(
+          { productId: data.mouse.id, type: MovementType.ADJUSTMENT, quantity: 7 },
+          { id: data.staff.id, role: Role.STAFF },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(await stockOf(prisma, data.mouse.id)).toBe(10);
+    });
+
     it('sayılan değer mevcut stokla aynıysa düzeltme yapılmaz', async () => {
       await expect(
         service.create(
           { productId: data.mouse.id, type: MovementType.ADJUSTMENT, quantity: 10 },
-          data.manager.id,
+          { id: data.manager.id, role: Role.WAREHOUSE_MANAGER },
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });

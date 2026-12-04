@@ -1,31 +1,32 @@
 import {
   BadRequestException,
-  ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Actor } from '../auth/auth.types.js';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { toPaginated, toSkipTake } from '../common/utils/pagination.js';
+import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { MovementType } from '../generated/prisma/enums.js';
+import { MovementType, Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateStockMovementDto } from './dto/create-stock-movement.dto.js';
 import { ProductStockResponseDto } from './dto/product-stock-response.dto.js';
 import { StockChangeDto } from './dto/stock-change.dto.js';
 import { StockMovementQueryDto } from './dto/stock-movement-query.dto.js';
 import { StockMovementResponseDto } from './dto/stock-movement-response.dto.js';
+import { movementRelations, StockLedgerService } from './stock-ledger.service.js';
 
-/** Her hareketle birlikte ürün, kullanıcı ve (varsa) sipariş bilgisini getir */
-const withRelations = {
-  product: { select: { id: true, name: true, sku: true } },
-  user: { select: { id: true, name: true } },
-  purchaseOrder: { select: { id: true, orderNumber: true } },
-} satisfies Prisma.StockMovementInclude;
-
+/**
+ * Stok hareketlerini sorgulama ve kullanıcıdan gelen stok işlemleri.
+ * Stoğun kendisini yalnızca StockLedgerService değiştirir.
+ */
 @Injectable()
 export class StockMovementsService {
-  constructor(private readonly prisma: PrismaService) {}
-
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: StockLedgerService,
+  ) {}
 
   async findAll(query: StockMovementQueryDto): Promise<Paginated<StockMovementResponseDto>> {
     const startDate = query.startDate ? new Date(query.startDate) : undefined;
@@ -52,8 +53,8 @@ export class StockMovementsService {
     const [movements, total] = await this.prisma.$transaction([
       this.prisma.stockMovement.findMany({
         where,
-        include: withRelations,
-        orderBy: { [query.sortBy]: query.order },
+        include: movementRelations,
+        orderBy: toOrderBy(query),
         ...toSkipTake(query),
       }),
       this.prisma.stockMovement.count({ where }),
@@ -65,7 +66,7 @@ export class StockMovementsService {
   async findOne(id: number): Promise<StockMovementResponseDto> {
     const movement = await this.prisma.stockMovement.findUnique({
       where: { id },
-      include: withRelations,
+      include: movementRelations,
     });
     if (!movement) {
       throw new NotFoundException(`${id} numaralı stok hareketi bulunamadı`);
@@ -100,121 +101,36 @@ export class StockMovementsService {
     };
   }
 
-  async create(dto: CreateStockMovementDto, userId: number): Promise<StockMovementResponseDto> {
-    if (dto.type === MovementType.ADJUSTMENT) {
-      return this.adjustStock(dto.productId, dto.quantity, dto.note, userId);
+  async create(dto: CreateStockMovementDto, user: Actor): Promise<StockMovementResponseDto> {
+    // Sayım düzeltmesi stoğu doğrudan değiştirdiği için daha yetkili rollere açık
+    if (dto.type === MovementType.ADJUSTMENT && user.role === Role.STAFF) {
+      throw new ForbiddenException('Sayım düzeltmesini yalnızca Admin veya Depo Müdürü yapabilir');
+    }
+    const { type } = dto;
+    const context = { userId: user.id, note: dto.note };
+
+    if (type === MovementType.ADJUSTMENT) {
+      return this.prisma.$transaction((tx) =>
+        this.ledger.adjust(tx, dto.productId, dto.quantity, context),
+      );
     }
     if (dto.quantity < 1) {
       throw new BadRequestException('Giriş ve çıkışta quantity en az 1 olmalı');
     }
-    return this.changeStock(dto.productId, dto.type, dto, userId);
+    return this.prisma.$transaction((tx) =>
+      this.ledger.change(tx, dto.productId, type, dto.quantity, context),
+    );
   }
 
   increase(productId: number, dto: StockChangeDto, userId: number): Promise<StockMovementResponseDto> {
-    return this.changeStock(productId, MovementType.IN, dto, userId);
+    return this.prisma.$transaction((tx) =>
+      this.ledger.change(tx, productId, MovementType.IN, dto.quantity, { userId, note: dto.note }),
+    );
   }
 
   decrease(productId: number, dto: StockChangeDto, userId: number): Promise<StockMovementResponseDto> {
-    return this.changeStock(productId, MovementType.OUT, dto, userId);
-  }
-
-  /**
-   * Stok değişikliği ve hareket kaydı TEK transaction içinde yapılır:
-   * ikisinden biri başarısız olursa ikisi de geri alınır.
-   */
-  private changeStock(
-    productId: number,
-    type: MovementType,
-    dto: StockChangeDto,
-    userId: number,
-  ): Promise<StockMovementResponseDto> {
-    const delta = type === MovementType.IN ? dto.quantity : -dto.quantity;
-
-    return this.prisma.$transaction(async (tx) => {
-      // 1) Atomik güncelleme. Azaltmada koşul "stok yeterliyse": kontrol ve güncelleme
-      //    aynı SQL cümlesinde olduğu için aynı anda gelen iki istek stoğu eksiye düşüremez.
-      const { count } = await tx.product.updateMany({
-        where: {
-          id: productId,
-          stock: type === MovementType.OUT ? { gte: dto.quantity } : undefined,
-        },
-        data: { stock: { increment: delta } },
-      });
-
-      // 2) Hiçbir satır güncellenmediyse: ürün yok ya da stok yetersiz
-      if (count === 0) {
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-          select: { stock: true },
-        });
-        if (!product) {
-          throw new NotFoundException(`${productId} numaralı ürün bulunamadı`);
-        }
-        throw new ConflictException(
-          `Yetersiz stok: mevcut ${product.stock}, çıkarılmak istenen ${dto.quantity}`,
-        );
-      }
-
-      // 3) Güncel stoğu oku ve hareketi kaydet. Satır bu transaction tarafından kilitli
-      //    olduğu için okunan değer bizim güncellememizin sonucudur.
-      const { stock: newStock } = await tx.product.findUniqueOrThrow({
-        where: { id: productId },
-        select: { stock: true },
-      });
-
-      return tx.stockMovement.create({
-        data: {
-          productId,
-          userId,
-          type,
-          quantity: dto.quantity,
-          previousStock: newStock - delta,
-          newStock,
-          note: dto.note,
-        },
-        include: withRelations,
-      });
-    });
-  }
-
-  private adjustStock(
-    productId: number,
-    countedStock: number,
-    note: string | undefined,
-    userId: number,
-  ): Promise<StockMovementResponseDto> {
-    return this.prisma.$transaction(async (tx) => {
-      const product = await tx.product.findUnique({
-        where: { id: productId },
-        select: { stock: true },
-      });
-      if (!product) {
-        throw new NotFoundException(`${productId} numaralı ürün bulunamadı`);
-      }
-      if (product.stock === countedStock) {
-        throw new BadRequestException(`Stok zaten ${countedStock}; düzeltme gerekmiyor`);
-      }
-
-      const { count } = await tx.product.updateMany({
-        where: { id: productId, stock: product.stock },
-        data: { stock: countedStock },
-      });
-      if (count === 0) {
-        throw new ConflictException('Stok bu sırada değişti. Güncel stoğa bakıp tekrar deneyin.');
-      }
-
-      return tx.stockMovement.create({
-        data: {
-          productId,
-          userId,
-          type: MovementType.ADJUSTMENT,
-          quantity: Math.abs(countedStock - product.stock),
-          previousStock: product.stock,
-          newStock: countedStock,
-          note,
-        },
-        include: withRelations,
-      });
-    });
+    return this.prisma.$transaction((tx) =>
+      this.ledger.change(tx, productId, MovementType.OUT, dto.quantity, { userId, note: dto.note }),
+    );
   }
 }

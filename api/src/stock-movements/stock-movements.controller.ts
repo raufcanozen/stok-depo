@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   Param,
   ParseIntPipe,
@@ -25,7 +24,7 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import type { JwtPayload } from '../auth/auth.types.js';
 import { ApiPaginatedResponse } from '../common/decorators/api-paginated-response.decorator.js';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { MovementType, Role } from '../generated/prisma/enums.js';
+import { Role } from '../generated/prisma/enums.js';
 import { CreateStockMovementDto } from './dto/create-stock-movement.dto.js';
 import { StockMovementQueryDto } from './dto/stock-movement-query.dto.js';
 import { StockMovementResponseDto } from './dto/stock-movement-response.dto.js';
@@ -52,11 +51,7 @@ export class StockMovementsController {
     @Body() dto: CreateStockMovementDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<StockMovementResponseDto> {
-    // Sayım düzeltmesi stoğu doğrudan değiştirdiği için daha yetkili rollere açık
-    if (dto.type === MovementType.ADJUSTMENT && user.role === Role.STAFF) {
-      throw new ForbiddenException('Sayım düzeltmesini yalnızca Admin veya Depo Müdürü yapabilir');
-    }
-    return this.stockMovementsService.create(dto, user.sub);
+    return this.stockMovementsService.create(dto, { id: user.sub, role: user.role });
   }
 
   @Get()

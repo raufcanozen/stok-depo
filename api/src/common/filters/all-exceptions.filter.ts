@@ -6,8 +6,11 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import { STATUS_CODES } from 'node:http';
+import type { Response } from 'express';
 import { Prisma } from '../../generated/prisma/client.js';
+import type { RequestWithId } from '../middleware/request-logger.middleware.js';
+import { translateFrameworkMessage } from './framework-messages.js';
 
 interface ErrorBody {
   statusCode: number;
@@ -20,11 +23,28 @@ interface ErrorBody {
 type ResolvedError = Pick<ErrorBody, 'statusCode' | 'error' | 'message'>;
 
 interface DbErrorCause {
+  /** Bağlantı hatalarında: DatabaseNotReachable, SocketTimeout, TooManyConnections... */
+  kind?: string;
   originalCode?: string;
   originalMessage?: string;
   table?: string;
   constraint?: { index?: string; fields?: string[] };
 }
+
+/** Prisma'nın bağlantı hatası kodları: P1001 ulaşılamıyor, P1002 zaman aşımı, P1008 işlem zaman aşımı, P1017 bağlantı koptu */
+const DB_CONNECTION_CODES = new Set(['P1001', 'P1002', 'P1008', 'P1017']);
+const DB_CONNECTION_KINDS = new Set([
+  'DatabaseNotReachable',
+  'SocketTimeout',
+  'TooManyConnections',
+  'ConnectionClosed',
+]);
+
+const DATABASE_UNAVAILABLE: ResolvedError = {
+  statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+  error: 'Service Unavailable',
+  message: 'Veritabanına şu an ulaşılamıyor. Lütfen biraz sonra tekrar deneyin.',
+};
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -33,14 +53,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest<Request>();
+    const request = ctx.getRequest<RequestWithId>();
 
     const { statusCode, error, message } = this.resolve(exception);
 
-    // 500'ler beklenmeyen hatalardır: ayrıntıyı sunucu loguna yaz
+    // 5xx'ler beklenmeyen veya altyapı kaynaklı hatalardır: ayrıntıyı sunucu loguna yaz.
+    // İstek kimliği, aynı isteğin log satırı ve X-Request-Id başlığıyla eşleştirmeyi sağlar.
     if (statusCode >= 500) {
+      const requestId = request.requestId?.slice(0, 8) ?? '-';
       this.logger.error(
-        `${request.method} ${request.originalUrl}`,
+        `[${requestId}] ${request.method} ${request.originalUrl}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
@@ -61,21 +83,25 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
       const res = exception.getResponse();
-      if (typeof res === 'string') {
-        return { statusCode, error: exception.name, message: res };
-      }
-      const { message, error } = res as { message?: string | string[]; error?: string };
+      const { message, error } =
+        typeof res === 'string'
+          ? { message: res, error: undefined }
+          : (res as { message?: string | string[]; error?: string });
       return {
         statusCode,
-        error: error ?? exception.name,
-        message: message ?? exception.message,
+        // "error" her zaman durumun adıdır (ör. "Too Many Requests"), sınıf adı değil
+        error: error ?? STATUS_CODES[statusCode] ?? exception.name,
+        message: translateFrameworkMessage(statusCode, message ?? exception.message),
       };
     }
 
-    
+    // 2) Veritabanı hataları
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       const resolved = this.resolvePrisma(exception);
       if (resolved) return resolved;
+    }
+    if (exception instanceof Prisma.PrismaClientInitializationError) {
+      return DATABASE_UNAVAILABLE;
     }
 
     return {
@@ -88,6 +114,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private resolvePrisma(e: Prisma.PrismaClientKnownRequestError): ResolvedError | null {
     const cause = (e.meta as { driverAdapterError?: { cause?: DbErrorCause } } | undefined)
       ?.driverAdapterError?.cause;
+
+    // Veritabanına ulaşılamıyor (kapalı, ağ sorunu, bağlantı sınırı dolu): kodda hata yok,
+    // altyapı geçici olarak hizmet veremiyor → 503
+    if (DB_CONNECTION_CODES.has(e.code) || (cause?.kind && DB_CONNECTION_KINDS.has(cause.kind))) {
+      return DATABASE_UNAVAILABLE;
+    }
+
+    // Aynı anda yapılan iki işlem çakıştı (transaction çakışması veya kilitlenme): tekrar denenebilir
+    if (e.code === 'P2034' || cause?.originalCode === '40001' || cause?.originalCode === '40P01') {
+      return {
+        statusCode: HttpStatus.CONFLICT,
+        error: 'Conflict',
+        message: 'İşlem aynı anda yapılan başka bir işlemle çakıştı. Lütfen tekrar deneyin.',
+      };
+    }
 
     // Kayıt bulunamadı (update/delete edilecek kayıt yok)
     if (e.code === 'P2025') {
@@ -102,7 +143,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           error: 'Conflict',
           message: `Bu değer zaten kullanılıyor: ${this.uniqueField(cause)}`,
         };
-            case '23503': // foreign key ihlali
+      case '23503': // foreign key ihlali
         // a) Olmayan bir kayda bağlanmaya çalışmak: ör. categoryId=999 ile ürün eklemek
         if (cause.originalMessage?.startsWith('insert or update')) {
           return {
@@ -126,7 +167,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
     return null;
   }
-  
+
   private uniqueField(cause: DbErrorCause): string {
     if (cause.constraint?.fields?.length) return cause.constraint.fields.join(', ');
     const index = cause.constraint?.index;
@@ -137,7 +178,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       .replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()); // tax_number → taxNumber
   }
 
-   
   private foreignKeyField(cause: DbErrorCause): string {
     const table = /on table "([^"]+)"/.exec(cause.originalMessage ?? '')?.[1];
     const index = cause.constraint?.index;

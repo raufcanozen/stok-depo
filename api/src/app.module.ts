@@ -1,6 +1,8 @@
 import {Module} from '@nestjs/common';
-import {ConfigModule} from '@nestjs/config';
+import {ConfigModule,ConfigService} from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { ApiThrottlerGuard } from './common/guards/api-throttler.guard.js';
 import {AppController} from './app.controller.js';
 import {AppService} from './app.service.js';
 import {PrismaModule} from './prisma/prisma.module.js';
@@ -23,9 +25,15 @@ import { validateEnv } from './config/env.validation.js';
       validate: validateEnv,
     }),
     
-    ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 60_000, limit: 10 }], // dakikada 10 deneme
-      errorMessage: 'Çok fazla deneme yaptınız. Lütfen bir dakika sonra tekrar deneyin.',
+       
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        throttlers: [
+          { name: 'default', ttl: 60_000, limit: Number(config.get('THROTTLE_LIMIT', 300)) },
+          { name: 'auth', ttl: 60_000, limit: 10 },
+        ],
+      }),
     }),
     PrismaModule,
     AuthModule,
@@ -39,6 +47,9 @@ import { validateEnv } from './config/env.validation.js';
     AuditModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+    providers: [
+    AppService,
+    { provide: APP_GUARD, useClass: ApiThrottlerGuard },
+  ],
 })
 export class AppModule {}

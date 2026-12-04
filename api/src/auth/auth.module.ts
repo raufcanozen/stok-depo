@@ -6,8 +6,8 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
-
-
+import { PasswordService } from './password.service.js';
+import { RefreshTokenService } from './refresh-token.service.js';
 
 @Module({
   imports: [
@@ -22,11 +22,14 @@ import { RolesGuard } from './guards/roles.guard.js';
     }),
   ],
   controllers: [AuthController],
-    providers: [
+  providers: [
     AuthService,
-    
+    PasswordService,
+    RefreshTokenService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
+  // Kullanıcı yönetimi de şifre hash'lemeyi ve oturum kapatmayı kullanır
+  exports: [PasswordService, RefreshTokenService],
 })
 export class AuthModule {}

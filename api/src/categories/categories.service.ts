@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { toPaginated, toSkipTake } from '../common/utils/pagination.js';
+import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CategoryQueryDto } from './dto/category-query.dto.js';
@@ -31,7 +31,7 @@ export class CategoriesService {
       this.prisma.category.findMany({
         where,
         include: withProductCount,
-        orderBy: { [query.sortBy]: query.order },
+        orderBy: toOrderBy(query),
         ...toSkipTake(query),
       }),
       this.prisma.category.count({ where }),

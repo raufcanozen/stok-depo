@@ -1,9 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { toPaginated, toSkipTake } from '../common/utils/pagination.js';
+import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { MovementType } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StockLedgerService } from '../stock-movements/stock-ledger.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
 import { ProductQueryDto } from './dto/product-query.dto.js';
 import { ProductResponseDto } from './dto/product-response.dto.js';
@@ -18,10 +19,13 @@ type ProductWithRelations = Prisma.ProductGetPayload<{ include: typeof withRelat
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: StockLedgerService,
+  ) {}
 
   async findAll(query: ProductQueryDto): Promise<Paginated<ProductResponseDto>> {
-        const { fields } = this.prisma.product;
+    const { fields } = this.prisma.product;
     // Gönderilmeyen filtre undefined kalır; Prisma undefined olan koşulları yok sayar
     const where: Prisma.ProductWhereInput = {
       categoryId: query.categoryId,
@@ -45,7 +49,7 @@ export class ProductsService {
       this.prisma.product.findMany({
         where,
         include: withRelations,
-        orderBy: { [query.sortBy]: query.order },
+        orderBy: toOrderBy(query),
         ...toSkipTake(query),
       }),
       this.prisma.product.count({ where }),
@@ -61,33 +65,17 @@ export class ProductsService {
     }
     return toResponse(product);
   }
-
-  /**
-   * Başlangıç stoğu girildiyse aynı işlemde bir "IN" hareketi de yazılır.
-   * Böylece stok geçmişi ilk günden itibaren eksiksiz olur.
-   * Aynı SKU → unique hatası (409); olmayan kategori/depo → foreign key hatası (400). İkisini de filtre çevirir.
-   */
   async create(dto: CreateProductDto, userId: number): Promise<ProductResponseDto> {
-    const stock = dto.stock ?? 0;
-    const product = await this.prisma.product.create({
-      data: {
-        ...dto,
-        stock,
-        stockMovements:
-          stock > 0
-            ? {
-                create: {
-                  userId,
-                  type: MovementType.IN,
-                  quantity: stock,
-                  previousStock: 0,
-                  newStock: stock,
-                  note: 'Başlangıç stoğu',
-                },
-              }
-            : undefined,
-      },
-      include: withRelations,
+    const { stock = 0, ...data } = dto;
+    const product = await this.prisma.$transaction(async (tx) => {
+      const { id } = await tx.product.create({ data: { ...data, stock: 0 } });
+      if (stock > 0) {
+        await this.ledger.change(tx, id, MovementType.IN, stock, {
+          userId,
+          note: 'Başlangıç stoğu',
+        });
+      }
+      return tx.product.findUniqueOrThrow({ where: { id }, include: withRelations });
     });
     return toResponse(product);
   }
@@ -102,7 +90,7 @@ export class ProductsService {
     return toResponse(product);
   }
 
-    /** Stok hareketi veya sipariş kalemi olan ürün silinmez: geçmiş kayıtlar korunmalı */
+  /** Stok hareketi veya sipariş kalemi olan ürün silinmez: geçmiş kayıtlar korunmalı */
   async remove(id: number): Promise<void> {
     const product = await this.prisma.product.findUnique({
       where: { id },

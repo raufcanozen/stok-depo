@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { toPaginated, toSkipTake } from '../common/utils/pagination.js';
+import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto.js';
@@ -30,7 +30,7 @@ export class WarehousesService {
       this.prisma.warehouse.findMany({
         where,
         include: withProductCount,
-        orderBy: { [query.sortBy]: query.order },
+        orderBy: toOrderBy(query),
         ...toSkipTake(query),
       }),
       this.prisma.warehouse.count({ where }),

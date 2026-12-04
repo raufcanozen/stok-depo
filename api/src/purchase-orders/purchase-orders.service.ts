@@ -1,15 +1,16 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Actor } from '../auth/auth.types.js';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { toPaginated, toSkipTake } from '../common/utils/pagination.js';
+import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { MovementType, PurchaseOrderStatus, Role } from '../generated/prisma/enums.js';
+import { MovementType, PurchaseOrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StockLedgerService } from '../stock-movements/stock-ledger.service.js';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto.js';
 import { PurchaseOrderQueryDto } from './dto/purchase-order-query.dto.js';
 import {
@@ -17,14 +18,7 @@ import {
   PurchaseOrderResponseDto,
 } from './dto/purchase-order-response.dto.js';
 import { UpdatePurchaseOrderStatusDto } from './dto/update-purchase-order-status.dto.js';
-
-/** Hangi durumdan hangi durumlara geçilebilir. RECEIVED ve CANCELLED son durumlardır. */
-const ALLOWED_TRANSITIONS: Record<PurchaseOrderStatus, PurchaseOrderStatus[]> = {
-  PENDING: [PurchaseOrderStatus.APPROVED, PurchaseOrderStatus.CANCELLED],
-  APPROVED: [PurchaseOrderStatus.RECEIVED, PurchaseOrderStatus.CANCELLED],
-  RECEIVED: [],
-  CANCELLED: [],
-};
+import { assertRoleCanSetStatus, assertTransition } from './order-status.policy.js';
 
 /** Veritabanındaki Decimal(12,2) sütununa sığacak en büyük tutar */
 const MAX_TOTAL = new Prisma.Decimal('9999999999.99');
@@ -48,7 +42,10 @@ type OrderWithDetail = Prisma.PurchaseOrderGetPayload<{ include: typeof detailIn
 
 @Injectable()
 export class PurchaseOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: StockLedgerService,
+  ) {}
 
   async findAll(query: PurchaseOrderQueryDto): Promise<Paginated<PurchaseOrderResponseDto>> {
     const where: Prisma.PurchaseOrderWhereInput = {
@@ -67,7 +64,7 @@ export class PurchaseOrdersService {
       this.prisma.purchaseOrder.findMany({
         where,
         include: listInclude,
-        orderBy: { [query.sortBy]: query.order },
+        orderBy: toOrderBy(query),
         ...toSkipTake(query),
       }),
       this.prisma.purchaseOrder.count({ where }),
@@ -117,12 +114,9 @@ export class PurchaseOrdersService {
   async updateStatus(
     id: number,
     dto: UpdatePurchaseOrderStatusDto,
-    user: { id: number; role: Role },
+    user: Actor,
   ): Promise<PurchaseOrderDetailResponseDto> {
-    // Personel yalnızca malı teslim alabilir; onay ve iptal yöneticilerin işi
-    if (user.role === Role.STAFF && dto.status !== PurchaseOrderStatus.RECEIVED) {
-      throw new ForbiddenException('Depo personeli yalnızca teslim alma (RECEIVED) yapabilir');
-    }
+    assertRoleCanSetStatus(user.role, dto.status);
 
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.purchaseOrder.findUnique({
@@ -133,14 +127,7 @@ export class PurchaseOrdersService {
         throw new NotFoundException(`${id} numaralı sipariş bulunamadı`);
       }
 
-      const allowed = ALLOWED_TRANSITIONS[order.status];
-      if (!allowed.includes(dto.status)) {
-        throw new ConflictException(
-          allowed.length
-            ? `${order.status} durumundaki sipariş ${dto.status} yapılamaz. İzin verilen: ${allowed.join(', ')}`
-            : `${order.status} durumundaki siparişin durumu artık değiştirilemez`,
-        );
-      }
+      assertTransition(order.status, dto.status);
 
       // Durum "hâlâ okuduğumuz değer" ise güncellenir. Aynı anda iki kişi teslim alırsa
       // ikincisinde koşul tutmaz (count = 0) ve stok iki kez artmaz.
@@ -156,25 +143,12 @@ export class PurchaseOrdersService {
       }
 
       if (dto.status === PurchaseOrderStatus.RECEIVED) {
+        // Her kalem stoğa giriş olarak işlenir; siparişle aynı transaction'da
         for (const item of order.items) {
-          // Artırma stoğu eksiye düşüremez; koşulsuz increment yeterli.
-          // update, güncellenen satırı döndürür: newStock bizim artırmamızın sonucudur.
-          const { stock: newStock } = await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: { increment: item.quantity } },
-            select: { stock: true },
-          });
-          await tx.stockMovement.create({
-            data: {
-              productId: item.productId,
-              userId: user.id,
-              purchaseOrderId: id,
-              type: MovementType.IN,
-              quantity: item.quantity,
-              previousStock: newStock - item.quantity,
-              newStock,
-              note: `${order.orderNumber} siparişi teslim alındı`,
-            },
+          await this.ledger.change(tx, item.productId, MovementType.IN, item.quantity, {
+            userId: user.id,
+            purchaseOrderId: id,
+            note: `${order.orderNumber} siparişi teslim alındı`,
           });
         }
       }

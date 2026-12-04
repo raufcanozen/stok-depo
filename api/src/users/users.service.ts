@@ -1,19 +1,24 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import bcrypt from 'bcryptjs';
-import { publicUserSelect } from '../auth/auth.service.js';
 import { UserResponseDto } from '../auth/dto/auth-response.dto.js';
+import { PasswordService } from '../auth/password.service.js';
+import { RefreshTokenService } from '../auth/refresh-token.service.js';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
-import { toPaginated, toSkipTake } from '../common/utils/pagination.js';
+import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UserQueryDto } from './dto/user-query.dto.js';
+import { publicUserSelect } from './user.select.js';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwords: PasswordService,
+    private readonly refreshTokens: RefreshTokenService,
+  ) {}
 
   async findAll(query: UserQueryDto): Promise<Paginated<UserResponseDto>> {
     const where: Prisma.UserWhereInput = {
@@ -31,7 +36,7 @@ export class UsersService {
       this.prisma.user.findMany({
         where,
         select: publicUserSelect,
-        orderBy: { [query.sortBy]: query.order },
+        orderBy: toOrderBy(query),
         ...toSkipTake(query),
       }),
       this.prisma.user.count({ where }),
@@ -49,7 +54,7 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto): Promise<UserResponseDto> {
-    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const passwordHash = await this.passwords.hash(dto.password);
     return this.prisma.user.create({
       data: { name: dto.name, email: dto.email, role: dto.role, passwordHash },
       select: publicUserSelect,
@@ -86,10 +91,7 @@ export class UsersService {
       // Rol değiştiyse veya kullanıcı pasifleştirildiyse açık oturumlarını kapat:
       // eski rolü taşıyan token'larla yeni access token alamasın.
       if (roleChanged || deactivated) {
-        await tx.refreshToken.updateMany({
-          where: { userId: id, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
+        await this.refreshTokens.revokeAllForUser(id, tx);
       }
       return user;
     });

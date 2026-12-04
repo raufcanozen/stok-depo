@@ -6,7 +6,6 @@ export function toSkipTake(query: PaginationQueryDto): { skip: number; take: num
   return { skip: (query.page - 1) * query.limit, take: query.limit };
 }
 
-/** Veri + toplam sayıdan ortak yanıt şeklini oluşturur */
 export function toPaginated<T>(
   data: T[],
   total: number,
@@ -24,4 +23,17 @@ export function toPaginated<T>(
       hasPrevPage: query.page > 1,
     },
   };
+}
+
+/**
+ * Seçilen alana göre sıralama; değerler eşitse id ile (aynı yönde).
+ * id benzersiz olduğu için sıra her istekte aynı çıkar: sayfalar arasında
+ * bir kayıt iki kez görünmez ve hiçbir kayıt atlanmaz.
+ */
+export function toOrderBy(query: {
+  sortBy: string;
+  order: 'asc' | 'desc';
+}): Record<string, 'asc' | 'desc'>[] {
+  if (query.sortBy === 'id') return [{ id: query.order }];
+  return [{ [query.sortBy]: query.order }, { id: query.order }];
 }

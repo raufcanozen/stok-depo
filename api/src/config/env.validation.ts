@@ -1,8 +1,4 @@
-/**
- * Uygulama açılırken ortam değişkenlerini kontrol eder (ConfigModule.forRoot({ validate })).
- * Eksik veya hatalı bir değer varsa uygulama HİÇ başlamaz ve hangi değerin sorunlu
- * olduğunu yazar. Böylece yanlış ayarla "çalışıyor gibi görünen" bir sunucu olmaz.
- */
+
 export function validateEnv(config: Record<string, unknown>): Record<string, unknown> {
   const errors: string[] = [];
   const text = (key: string) => (typeof config[key] === 'string' ? (config[key] as string) : '');
@@ -21,7 +17,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     errors.push("JWT_ACCESS_EXPIRES_IN '15m', '1h' gibi bir süre olmalı");
   }
 
-  for (const key of ['JWT_REFRESH_EXPIRES_DAYS', 'PORT']) {
+  for (const key of ['JWT_REFRESH_EXPIRES_DAYS','PORT','THROTTLE_LIMIT']) {
     const value = text(key);
     if (value && !/^[1-9]\d*$/.test(value)) {
       errors.push(`${key} pozitif bir tam sayı olmalı`);
