@@ -15,7 +15,9 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzResultModule } from 'ng-zorro-antd/result';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
+import { StockChangePipe } from '../../shared/pipes/stock-change.pipe';
 import { AuthService } from '../../core/auth/auth.service';
+import { revealErrors } from '../../core/forms/reveal-errors';
 import { errorMessage } from '../../core/http/api-error';
 import { lastListParams } from '../../core/http/list-state';
 import { Product } from '../products/product.models';
@@ -32,6 +34,7 @@ import { StockMovementsService } from '../stock-movements/stock-movements.servic
 @Component({
   selector: 'app-product-detail',
   imports: [
+    StockChangePipe,
     CurrencyPipe,
     DatePipe,
     DecimalPipe,
@@ -56,15 +59,16 @@ export class ProductDetail {
   private readonly movementsService = inject(StockMovementsService);
   private readonly message = inject(NzMessageService);
   protected readonly auth = inject(AuthService);
+  /** "Geri" linki listeye son bırakılan sayfa ve filtrelerle döner */
   protected readonly backParams = lastListParams('/products');
   protected readonly labels = MOVEMENT_LABELS;
 
   /** Adres çubuğundaki id (/products/5 → 5) */
   private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
 
-  // Yetkiler backend'deki @Roles ile aynı
-  protected readonly canMove = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER', 'STAFF');
-  protected readonly canAdjust = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER');
+  // Yetkiler: core/auth/permissions.ts
+  protected readonly canMove = this.auth.can('stock.move');
+  protected readonly canAdjust = this.auth.can('stock.adjust');
 
   // ---- Ürün ----
   protected readonly product = signal<Product | null>(null);
@@ -133,12 +137,6 @@ export class ProductDetail {
     this.loadMovements();
   }
 
-  /** Tabloda miktarın yanında gösterilen işaret: +10, −5 */
-  protected signedChange(m: StockMovement): string {
-    const diff = m.newStock - m.previousStock;
-    return diff > 0 ? `+${diff}` : diff < 0 ? `−${-diff}` : '0';
-  }
-
   // ---- Stok işlemi penceresi (giriş / çıkış / sayım) ----
   protected readonly mode = signal<MovementType | null>(null);
   protected readonly saving = signal(false);
@@ -168,10 +166,7 @@ export class ProductDetail {
     const mode = this.mode();
     if (!mode) return;
     if (this.form.invalid) {
-      Object.values(this.form.controls).forEach((control) => {
-        control.markAsDirty();
-        control.updateValueAndValidity();
-      });
+      revealErrors(this.form);
       return;
     }
 

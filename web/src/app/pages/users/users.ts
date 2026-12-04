@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   FormControl,
   FormsModule,
@@ -7,7 +7,6 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -17,12 +16,13 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
-import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { ROLE_LABELS, Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
-import { listState } from '../../core/http/list-state';
+import { revealErrors } from '../../core/forms/reveal-errors';
+import { listPage } from '../../core/http/list-page';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { ManagedUser, UserQuery } from './user.models';
@@ -31,7 +31,7 @@ import { UsersService } from './users.service';
 /** Backend'deki şifre kuralı: en az bir harf ve bir rakam */
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)/;
 
-/** Kullanıcı yönetimi: yalnızca Admin (route'ta roleGuard, backend'de @Roles) */
+/** Kullanıcı yönetimi: yalnızca Admin (route'ta permissionGuard, backend'de @Roles) */
 @Component({
   selector: 'app-users',
   imports: [
@@ -72,78 +72,21 @@ export class Users {
   ];
 
   // ---- Liste ----
-  protected readonly list = listState<UserQuery>({
+  protected readonly list = listPage<ManagedUser, UserQuery>((query) => this.service.list(query), {
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
-  protected readonly query = this.list.query;
-  protected readonly rows = signal<ManagedUser[]>([]);
-  protected readonly total = signal<number | null>(null);
-  protected readonly loading = signal(false);
   /** Aktiflik anahtarı değiştirilen kullanıcı (yükleniyor göstergesi için) */
   protected readonly toggling = signal<number | null>(null);
-  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
-  private loadSub?: Subscription;
-
-  constructor() {
-    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
-    effect(() => {
-      this.query();
-      untracked(() => this.load());
-    });
-  }
-
-  protected load(): void {
-    this.loading.set(true);
-    this.loadSub?.unsubscribe();
-    this.loadSub = this.service.list(this.query()).subscribe({
-      next: (res) => {
-        this.rows.set(res.data);
-        this.total.set(res.meta.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.message.error(errorMessage(err));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  private setQuery(change: Partial<UserQuery>): void {
-    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
-    if (!this.list.set(change)) this.load();
-  }
-
-  protected onPageChange(page: number): void {
-    this.setQuery({ page });
-  }
-
-  protected onPageSizeChange(limit: number): void {
-    this.setQuery({ limit, page: 1 });
-  }
-
-  protected onSort(sortBy: string, order: NzTableSortOrder): void {
-    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
-    if (!order && this.query().sortBy !== sortBy) return;
-    this.setQuery(
-      order
-        ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
-        : { sortBy: 'createdAt', order: 'desc' },
-    );
-  }
-
-  protected onSearch(search: string): void {
-    this.setQuery({ search, page: 1 });
-  }
 
   protected onRoleFilter(role: Role | null): void {
-    this.setQuery({ role: role ?? undefined, page: 1 });
+    this.list.setQuery({ role: role ?? undefined, page: 1 });
   }
 
   protected onActiveFilter(isActive: boolean | null): void {
-    this.setQuery({ isActive: isActive ?? undefined, page: 1 });
+    this.list.setQuery({ isActive: isActive ?? undefined, page: 1 });
   }
 
   /** Listedeki anahtardan aktifleştirme / pasifleştirme */
@@ -151,7 +94,7 @@ export class Users {
     this.toggling.set(user.id);
     this.service.update(user.id, { isActive }).subscribe({
       next: (updated) => {
-        this.rows.update((rows) => rows.map((u) => (u.id === updated.id ? updated : u)));
+        this.list.replaceRow((u) => u.id === updated.id, updated);
         this.message.success(`${updated.name} ${isActive ? 'aktifleştirildi' : 'pasifleştirildi'}`);
         this.toggling.set(null);
       },
@@ -220,10 +163,7 @@ export class Users {
 
   protected save(): void {
     if (this.form.invalid) {
-      Object.values(this.form.controls).forEach((control) => {
-        control.markAsDirty();
-        control.updateValueAndValidity();
-      });
+      revealErrors(this.form);
       return;
     }
 
@@ -249,8 +189,8 @@ export class Users {
         this.message.success(editing ? `${user.name} güncellendi` : `${user.name} eklendi`);
         this.saving.set(false);
         this.modalOpen.set(false);
-        if (editing) this.load();
-        else this.setQuery({ page: 1 });
+        if (editing) this.list.load();
+        else this.list.reloadAfterCreate();
       },
       error: (err: unknown) => {
         this.message.error(errorMessage(err));

@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -9,7 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, Subscription } from 'rxjs';
+import { forkJoin } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -19,11 +19,13 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
-import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
+import { localDate, startOfDay } from '../../core/format/date';
 import { AuthService } from '../../core/auth/auth.service';
+import { revealErrors } from '../../core/forms/reveal-errors';
 import { errorMessage } from '../../core/http/api-error';
-import { listState } from '../../core/http/list-state';
+import { listPage } from '../../core/http/list-page';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { ProductsService } from '../products/products.service';
@@ -35,12 +37,6 @@ import {
   PurchaseOrderQuery,
 } from './purchase-order.models';
 import { PurchaseOrdersService } from './purchase-orders.service';
-
-/** Date → 'YYYY-MM-DD' (backend'in beklediği biçim, yerel saate göre) */
-function toDateString(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
 
 @Component({
   selector: 'app-purchase-orders',
@@ -77,7 +73,7 @@ export class PurchaseOrders {
   protected readonly status = ORDER_STATUS;
 
   // Sipariş oluşturma yetkisi backend'deki @Roles ile aynı
-  protected readonly canCreate = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER');
+  protected readonly canCreate = this.auth.can('orders.manage');
 
   protected readonly statusOptions: NzSelectOptionInterface[] = (
     Object.keys(ORDER_STATUS) as OrderStatus[]
@@ -86,34 +82,15 @@ export class PurchaseOrders {
   protected readonly productOptions = signal<NzSelectOptionInterface[]>([]);
 
   // ---- Liste ----
-  protected readonly list = listState<PurchaseOrderQuery>({
-    page: 1,
-    limit: 10,
-    sortBy: 'createdAt',
-    order: 'desc',
-  });
-  protected readonly query = this.list.query;
-  protected readonly rows = signal<PurchaseOrder[]>([]);
-  protected readonly total = signal<number | null>(null);
-  protected readonly loading = signal(false);
-  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
-  private loadSub?: Subscription;
-
-  protected load(): void {
-    this.loading.set(true);
-    this.loadSub?.unsubscribe();
-    this.loadSub = this.service.list(this.query()).subscribe({
-      next: (res) => {
-        this.rows.set(res.data);
-        this.total.set(res.meta.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.message.error(errorMessage(err));
-        this.loading.set(false);
-      },
-    });
-  }
+  protected readonly list = listPage<PurchaseOrder, PurchaseOrderQuery>(
+    (query) => this.service.list(query),
+    {
+      page: 1,
+      limit: 10,
+      sortBy: 'createdAt',
+      order: 'desc',
+    },
+  );
 
   /** Tedarikçi ve ürün seçenekleri (backend en fazla 100 kayıt verir) */
   private loadOptions(): void {
@@ -129,39 +106,12 @@ export class PurchaseOrders {
     });
   }
 
-  private setQuery(change: Partial<PurchaseOrderQuery>): void {
-    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
-    if (!this.list.set(change)) this.load();
-  }
-
-  protected onPageChange(page: number): void {
-    this.setQuery({ page });
-  }
-
-  protected onPageSizeChange(limit: number): void {
-    this.setQuery({ limit, page: 1 });
-  }
-
-  protected onSort(sortBy: string, order: NzTableSortOrder): void {
-    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
-    if (!order && this.query().sortBy !== sortBy) return;
-    this.setQuery(
-      order
-        ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
-        : { sortBy: 'createdAt', order: 'desc' },
-    );
-  }
-
-  protected onSearch(search: string): void {
-    this.setQuery({ search, page: 1 });
-  }
-
   protected onStatusFilter(status: OrderStatus | null): void {
-    this.setQuery({ status: status ?? undefined, page: 1 });
+    this.list.setQuery({ status: status ?? undefined, page: 1 });
   }
 
   protected onSupplierFilter(supplierId: number | null): void {
-    this.setQuery({ supplierId: supplierId ?? undefined, page: 1 });
+    this.list.setQuery({ supplierId: supplierId ?? undefined, page: 1 });
   }
 
   // ---- Yeni sipariş penceresi ----
@@ -214,11 +164,6 @@ export class PurchaseOrders {
   });
 
   constructor() {
-    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
-    effect(() => {
-      this.query();
-      untracked(() => this.load());
-    });
     this.loadOptions();
   }
 
@@ -246,16 +191,11 @@ export class PurchaseOrders {
   }
 
   /** Beklenen teslim tarihi bugünden önce olamaz */
-  protected readonly disablePast = (date: Date): boolean =>
-    date < new Date(new Date().setHours(0, 0, 0, 0));
+  protected readonly disablePast = (date: Date): boolean => date < startOfDay();
 
   protected save(): void {
     if (this.form.invalid) {
-      this.form.markAllAsDirty();
-      this.items.controls.forEach((group) =>
-        Object.values(group.controls).forEach((c) => c.updateValueAndValidity()),
-      );
-      this.form.controls.supplierId.updateValueAndValidity();
+      revealErrors(this.form);
       return;
     }
 
@@ -264,7 +204,8 @@ export class PurchaseOrders {
     this.service
       .create({
         supplierId: value.supplierId!,
-        expectedDate: value.expectedDate ? toDateString(value.expectedDate) : undefined,
+        // Backend 'YYYY-MM-DD' bekler (yerel güne göre)
+        expectedDate: value.expectedDate ? localDate(value.expectedDate) : undefined,
         note: value.note.trim() || undefined,
         items: value.items.map((item) => ({
           productId: item.productId!,

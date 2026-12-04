@@ -3,32 +3,16 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize, map, Observable, shareReplay, tap, throwError } from 'rxjs';
 import { AuthResponse, Role, User } from './auth.models';
-
-/** Tarayıcıda oturumun saklandığı anahtar */
-const STORAGE_KEY = 'stok-depo.auth';
-
-interface Session {
-  accessToken: string;
-  refreshToken: string;
-  user: User;
-}
-
-/** Sayfa yenilendiğinde oturumu localStorage'dan geri yükler */
-function readSession(): Session | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
-}
+import { Session, SessionStore } from './session.store';
+import { Permission, PERMISSIONS } from './permissions';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly store = inject(SessionStore);
 
-  private readonly session = signal<Session | null>(readSession());
+  private readonly session = signal<Session | null>(this.store.read());
 
   /** Giriş yapan kullanıcı (yoksa null) */
   readonly user = computed(() => this.session()?.user ?? null);
@@ -37,9 +21,15 @@ export class AuthService {
   /** Devam eden refresh isteği (aynı anda yalnızca bir tane olsun diye) */
   private refreshInFlight: Observable<string> | null = null;
 
-  hasRole(...roles: Role[]): boolean {
+  /** Kullanıcının rolü verilen rollerden biri mi? */
+  hasRole(...roles: readonly Role[]): boolean {
     const user = this.user();
     return user !== null && roles.includes(user.role);
+  }
+
+  /** Kullanıcı bu işlemi yapabilir mi? (butonları gizlemek için) */
+  can(permission: Permission): boolean {
+    return this.hasRole(...PERMISSIONS[permission]);
   }
 
   get accessToken(): string | null {
@@ -53,6 +43,11 @@ export class AuthService {
     );
   }
 
+  /**
+   * Yeni access token alır. Aynı anda birden fazla istek 401 alırsa hepsi
+   * TEK refresh isteğini bekler. Backend kullanılmış bir refresh token'ı
+   * tekrar görürse tüm oturumları kapattığı için bu önemli.
+   */
   refresh(): Observable<string> {
     const refreshToken = this.session()?.refreshToken;
     if (!refreshToken) {
@@ -96,11 +91,11 @@ export class AuthService {
       user: res.user,
     };
     this.session.set(session);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    this.store.save(session);
   }
 
   private clearSession(): void {
     this.session.set(null);
-    localStorage.removeItem(STORAGE_KEY);
+    this.store.clear();
   }
 }

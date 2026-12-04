@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { ListSource } from '../../core/http/crud.service';
 import { Paginated, toParams } from '../../core/http/paginated';
 import {
   OrderStatus,
@@ -14,7 +15,7 @@ const URL = '/api/purchase-orders';
 
 /** Satın alma siparişi endpoint'leri */
 @Injectable({ providedIn: 'root' })
-export class PurchaseOrdersService {
+export class PurchaseOrdersService implements ListSource<PurchaseOrder, PurchaseOrderQuery> {
   private readonly http = inject(HttpClient);
 
   list(query: PurchaseOrderQuery): Observable<Paginated<PurchaseOrder>> {

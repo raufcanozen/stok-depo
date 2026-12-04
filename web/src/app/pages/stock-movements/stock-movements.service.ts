@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { ListSource } from '../../core/http/crud.service';
 import { Paginated, toParams } from '../../core/http/paginated';
 import {
   ProductStock,
@@ -11,7 +12,7 @@ import {
 
 /** Stok hareketi endpoint'leri */
 @Injectable({ providedIn: 'root' })
-export class StockMovementsService {
+export class StockMovementsService implements ListSource<StockMovement, StockMovementQuery> {
   private readonly http = inject(HttpClient);
 
   list(query: StockMovementQuery): Observable<Paginated<StockMovement>> {

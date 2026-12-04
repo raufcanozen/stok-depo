@@ -8,6 +8,7 @@ import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { AuthService } from '../../core/auth/auth.service';
+import { revealErrors } from '../../core/forms/reveal-errors';
 import { errorMessage } from '../../core/http/api-error';
 
 @Component({
@@ -40,10 +41,7 @@ export class Login {
   protected submit(): void {
     if (this.form.invalid) {
       // Boş bırakılan alanların hata mesajları görünsün
-      Object.values(this.form.controls).forEach((control) => {
-        control.markAsDirty();
-        control.updateValueAndValidity();
-      });
+      revealErrors(this.form);
       return;
     }
 

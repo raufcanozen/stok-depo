@@ -1,9 +1,9 @@
-<app-page-header title="Satın alma siparişleri" [total]="total()">
+<app-page-header title="Satın alma siparişleri" [total]="list.total()">
   <app-search-input
     class="search"
     placeholder="Sipariş no veya tedarikçi"
-    [value]="query().search"
-    (search)="onSearch($event)"
+    [value]="list.query().search"
+    (search)="list.onSearch($event)"
   />
   @if (canCreate) {
     <button nz-button nzType="primary" (click)="openCreate()">
@@ -20,7 +20,7 @@
     nzPlaceHolder="Tüm durumlar"
     nzAllowClear
     [nzOptions]="statusOptions"
-    [ngModel]="query().status ?? null"
+    [ngModel]="list.query().status ?? null"
     (ngModelChange)="onStatusFilter($event)"
   />
   <nz-select
@@ -29,23 +29,23 @@
     nzAllowClear
     nzShowSearch
     [nzOptions]="supplierOptions()"
-    [ngModel]="query().supplierId ?? null"
+    [ngModel]="list.query().supplierId ?? null"
     (ngModelChange)="onSupplierFilter($event)"
   />
 </div>
 
 <nz-table
   #table
-  [nzData]="rows()"
-  [nzLoading]="loading()"
+  [nzData]="list.rows()"
+  [nzLoading]="list.loading()"
   [nzFrontPagination]="false"
-  [nzTotal]="total() ?? 0"
-  [nzPageIndex]="query().page"
-  [nzPageSize]="query().limit"
+  [nzTotal]="list.total() ?? 0"
+  [nzPageIndex]="list.query().page"
+  [nzPageSize]="list.query().limit"
   nzShowSizeChanger
   [nzScroll]="{ x: '900px' }"
-  (nzPageIndexChange)="onPageChange($event)"
-  (nzPageSizeChange)="onPageSizeChange($event)"
+  (nzPageIndexChange)="list.onPageChange($event)"
+  (nzPageSizeChange)="list.onPageSizeChange($event)"
 >
   <thead>
     <tr>
@@ -58,7 +58,7 @@
         nzWidth="140px"
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('totalAmount')"
-        (nzSortOrderChange)="onSort('totalAmount', $event)"
+        (nzSortOrderChange)="list.onSort('totalAmount', $event)"
       >
         Toplam
       </th>
@@ -66,7 +66,7 @@
         nzWidth="140px"
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('expectedDate')"
-        (nzSortOrderChange)="onSort('expectedDate', $event)"
+        (nzSortOrderChange)="list.onSort('expectedDate', $event)"
       >
         Beklenen
       </th>
@@ -74,7 +74,7 @@
         nzWidth="130px"
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('createdAt')"
-        (nzSortOrderChange)="onSort('createdAt', $event)"
+        (nzSortOrderChange)="list.onSort('createdAt', $event)"
       >
         Oluşturma
       </th>

@@ -6,28 +6,31 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
-import { ROLE_LABELS, Role } from '../../core/auth/auth.models';
+import { ROLE_LABELS } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
+import { Permission } from '../../core/auth/permissions';
 
 interface MenuItem {
   label: string;
   icon: string;
   link: string;
-  /** Boşsa herkes görür; doluysa yalnızca bu roller */
-  roles?: Role[];
+  /** Boşsa herkes görür; doluysa yalnızca bu yetkiye sahip olanlar */
+  permission?: Permission;
 }
 
+/** Yan menü. Her yeni sayfa için buraya bir satır eklenir. */
 const MENU: MenuItem[] = [
   { label: 'Genel bakış', icon: 'dashboard', link: '/dashboard' },
   { label: 'Ürünler', icon: 'appstore', link: '/products' },
-  { label: 'Stok Hareketleri', icon: 'swap', link: '/stock-movements' },
+  { label: 'Stok hareketleri', icon: 'swap', link: '/stock-movements' },
+  { label: 'Siparişler', icon: 'shopping-cart', link: '/purchase-orders' },
   { label: 'Kategoriler', icon: 'tags', link: '/categories' },
   { label: 'Depolar', icon: 'home', link: '/warehouses' },
   { label: 'Tedarikçiler', icon: 'shop', link: '/suppliers' },
-  { label: 'Siparişler', icon: 'shopping-cart', link: '/purchase-orders' },
-  { label: 'Kullanıcılar', icon: 'team', link: '/users', roles: ['ADMIN'] },
+  { label: 'Kullanıcılar', icon: 'team', link: '/users', permission: 'users.manage' },
 ];
 
+/** Giriş yapıldıktan sonraki tüm sayfaların çerçevesi: yan menü + üst bar + içerik */
 @Component({
   selector: 'app-main-layout',
   imports: [
@@ -46,9 +49,11 @@ export class MainLayout {
   protected readonly auth = inject(AuthService);
   protected readonly roleLabels = ROLE_LABELS;
 
+  /** Kullanıcının rolüne göre görünen menü öğeleri */
   protected readonly menu = computed(() =>
-    MENU.filter((item) => !item.roles || this.auth.hasRole(...item.roles)),
+    MENU.filter((item) => !item.permission || this.auth.can(item.permission)),
   );
+
   /** Yan menü kapalı mı? Geniş ekranda NG-ZORRO açık tutar, dar ekranda kapatır. */
   protected readonly collapsed = signal(false);
 

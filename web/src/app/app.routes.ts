@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guard';
+import { authGuard, guestGuard, permissionGuard } from './core/auth/auth.guard';
 import { MainLayout } from './layout/main-layout/main-layout';
 
 export const routes: Routes = [
@@ -10,6 +10,7 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
   },
   {
+    // Giriş gerektiren tüm sayfalar layout'un içinde açılır
     path: '',
     component: MainLayout,
     canActivate: [authGuard],
@@ -48,7 +49,7 @@ export const routes: Routes = [
       },
       {
         path: 'stock-movements',
-        title: 'Stok Hareketleri | Stok ve depo yönetimi',
+        title: 'Stok hareketleri | Stok ve Depo Yönetimi',
         loadComponent: () =>
           import('./pages/stock-movements/stock-movements').then((m) => m.StockMovements),
       },
@@ -67,9 +68,10 @@ export const routes: Routes = [
           ),
       },
       {
+        // Yalnızca Admin: adresi elle yazan başka bir rol ana sayfaya gönderilir
         path: 'users',
         title: 'Kullanıcılar | Stok ve Depo Yönetimi',
-        canActivate: [roleGuard('ADMIN')],
+        canActivate: [permissionGuard('users.manage')],
         loadComponent: () => import('./pages/users/users').then((m) => m.Users),
       },
     ],

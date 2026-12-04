@@ -1,11 +1,11 @@
-<app-page-header title="Stok hareketleri" [total]="total()">
+<app-page-header title="Stok hareketleri" [total]="list.total()">
   <app-search-input
     class="search"
     placeholder="Ürün adı veya SKU"
-    [value]="query().search"
-    (search)="onSearch($event)"
+    [value]="list.query().search"
+    (search)="list.onSearch($event)"
   />
-  <button nz-button [nzLoading]="exporting()" [disabled]="!total()" (click)="exportCsv()">
+  <button nz-button [nzLoading]="exporting()" [disabled]="!list.total()" (click)="exportCsv()">
     <nz-icon nzType="download" />
     CSV indir
   </button>
@@ -24,7 +24,7 @@
     nzPlaceHolder="Tüm türler"
     nzAllowClear
     [nzOptions]="typeOptions"
-    [ngModel]="query().type ?? null"
+    [ngModel]="list.query().type ?? null"
     (ngModelChange)="onTypeFilter($event)"
   />
   <nz-select
@@ -33,7 +33,7 @@
     nzAllowClear
     nzShowSearch
     [nzOptions]="productOptions()"
-    [ngModel]="query().productId ?? null"
+    [ngModel]="list.query().productId ?? null"
     (ngModelChange)="onProductFilter($event)"
   />
   <nz-range-picker
@@ -48,27 +48,27 @@
 
 <nz-table
   #table
-  [nzData]="rows()"
-  [nzLoading]="loading()"
+  [nzData]="list.rows()"
+  [nzLoading]="list.loading()"
   [nzFrontPagination]="false"
-  [nzTotal]="total() ?? 0"
-  [nzPageIndex]="query().page"
-  [nzPageSize]="query().limit"
+  [nzTotal]="list.total() ?? 0"
+  [nzPageIndex]="list.query().page"
+  [nzPageSize]="list.query().limit"
   nzShowSizeChanger
   [nzPageSizeOptions]="[10, 20, 50, 100]"
   [nzScroll]="{ x: '980px' }"
   nzSize="middle"
-  (nzPageIndexChange)="onPageChange($event)"
-  (nzPageSizeChange)="onPageSizeChange($event)"
+  (nzPageIndexChange)="list.onPageChange($event)"
+  (nzPageSizeChange)="list.onPageSizeChange($event)"
 >
   <thead>
     <tr>
       <th
         nzWidth="150px"
         [nzSortFn]="true"
-        [nzSortOrder]="query().order === 'asc' ? 'ascend' : 'descend'"
+        [nzSortOrder]="list.query().order === 'asc' ? 'ascend' : 'descend'"
         [nzSortDirections]="['descend', 'ascend']"
-        (nzSortOrderChange)="onSort($event)"
+        (nzSortOrderChange)="list.onSort('createdAt', $event)"
       >
         Tarih
       </th>
@@ -90,7 +90,7 @@
         </td>
         <td>{{ labels[m.type] }}</td>
         <td nzAlign="right" class="number change" [class.out]="m.newStock < m.previousStock">
-          {{ signedChange(m) }}
+          {{ m | stockChange }}
         </td>
         <td nzAlign="right" class="number muted">{{ m.previousStock }} → {{ m.newStock }}</td>
         <td>{{ m.user.name }}</td>

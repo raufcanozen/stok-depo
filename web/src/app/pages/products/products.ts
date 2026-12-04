@@ -1,5 +1,5 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   FormControl,
   FormsModule,
@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin, Subscription } from 'rxjs';
+import { forkJoin } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -19,12 +19,14 @@ import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
-import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
-import { dateStamp, downloadCsv } from '../../core/export/csv';
+import { downloadCsv } from '../../core/export/csv';
+import { localDate } from '../../core/format/date';
 import { errorMessage } from '../../core/http/api-error';
 import { fetchAll } from '../../core/http/fetch-all';
-import { listState } from '../../core/http/list-state';
+import { revealErrors } from '../../core/forms/reveal-errors';
+import { listPage } from '../../core/http/list-page';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { CategoriesService } from '../categories/categories.service';
@@ -66,51 +68,24 @@ export class Products {
   private readonly message = inject(NzMessageService);
   protected readonly auth = inject(AuthService);
 
-  // Yetkiler backend'deki @Roles ile aynı
-  protected readonly canEdit = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER');
-  protected readonly canDelete = this.auth.hasRole('ADMIN');
+  // Yetkiler: core/auth/permissions.ts
+  protected readonly canEdit = this.auth.can('catalog.edit');
+  protected readonly canDelete = this.auth.can('catalog.delete');
 
   /** Filtre ve formdaki açılır listelerin seçenekleri */
   protected readonly categoryOptions = signal<NzSelectOptionInterface[]>([]);
   protected readonly warehouseOptions = signal<NzSelectOptionInterface[]>([]);
 
   // ---- Liste ----
-  protected readonly list = listState<ProductQuery>({
+  protected readonly list = listPage<Product, ProductQuery>((query) => this.service.list(query), {
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
-  protected readonly query = this.list.query;
-  protected readonly rows = signal<Product[]>([]);
-  protected readonly total = signal<number | null>(null);
-  protected readonly loading = signal(false);
-  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
-  private loadSub?: Subscription;
 
   constructor() {
-    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
-    effect(() => {
-      this.query();
-      untracked(() => this.load());
-    });
     this.loadOptions();
-  }
-
-  protected load(): void {
-    this.loading.set(true);
-    this.loadSub?.unsubscribe();
-    this.loadSub = this.service.list(this.query()).subscribe({
-      next: (res) => {
-        this.rows.set(res.data);
-        this.total.set(res.meta.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.message.error(errorMessage(err));
-        this.loading.set(false);
-      },
-    });
   }
 
   /** Kategori ve depoları açılır listeler için bir kez yükler (backend en fazla 100 kayıt verir) */
@@ -125,45 +100,18 @@ export class Products {
     });
   }
 
-  private setQuery(change: Partial<ProductQuery>): void {
-    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
-    if (!this.list.set(change)) this.load();
-  }
-
-  protected onPageChange(page: number): void {
-    this.setQuery({ page });
-  }
-
-  protected onPageSizeChange(limit: number): void {
-    this.setQuery({ limit, page: 1 });
-  }
-
-  protected onSort(sortBy: string, order: NzTableSortOrder): void {
-    // Başka bir sütuna geçilince eski sütun da "kaldırıldı" bildirir; onu yok say
-    if (!order && this.query().sortBy !== sortBy) return;
-    this.setQuery(
-      order
-        ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
-        : { sortBy: 'createdAt', order: 'desc' },
-    );
-  }
-
-  protected onSearch(search: string): void {
-    this.setQuery({ search, page: 1 });
-  }
-
   /** Filtre değişince ilk sayfaya dönülür. Seçim temizlenirse değer null gelir. */
   protected onCategoryFilter(categoryId: number | null): void {
-    this.setQuery({ categoryId: categoryId ?? undefined, page: 1 });
+    this.list.setQuery({ categoryId: categoryId ?? undefined, page: 1 });
   }
 
   protected onWarehouseFilter(warehouseId: number | null): void {
-    this.setQuery({ warehouseId: warehouseId ?? undefined, page: 1 });
+    this.list.setQuery({ warehouseId: warehouseId ?? undefined, page: 1 });
   }
 
   protected onLowStockFilter(checked: boolean): void {
     // İşaretli değilse filtre hiç gönderilmez (tüm ürünler)
-    this.setQuery({ lowStock: checked || undefined, page: 1 });
+    this.list.setQuery({ lowStock: checked || undefined, page: 1 });
   }
 
   // ---- CSV dışa aktarma ----
@@ -172,10 +120,10 @@ export class Products {
   /** Mevcut arama, filtre ve sıralamayla tüm sayfaları çekip CSV olarak indirir */
   protected exportCsv(): void {
     this.exporting.set(true);
-    fetchAll((page, limit) => this.service.list({ ...this.query(), page, limit })).subscribe({
+    fetchAll((page, limit) => this.service.list({ ...this.list.query(), page, limit })).subscribe({
       next: (products) => {
         downloadCsv(
-          `urunler-${dateStamp()}.csv`,
+          `urunler-${localDate()}.csv`,
           ['SKU', 'Ad', 'Kategori', 'Depo', 'Stok', 'Kritik stok', 'Birim fiyat', 'Stok değeri'],
           products.map((p) => [
             p.sku,
@@ -259,10 +207,7 @@ export class Products {
 
   protected save(): void {
     if (this.form.invalid) {
-      Object.values(this.form.controls).forEach((control) => {
-        control.markAsDirty();
-        control.updateValueAndValidity();
-      });
+      revealErrors(this.form);
       return;
     }
 
@@ -290,8 +235,8 @@ export class Products {
         this.message.success(editing ? 'Ürün güncellendi' : 'Ürün eklendi');
         this.saving.set(false);
         this.modalOpen.set(false);
-        if (editing) this.load();
-        else this.setQuery({ page: 1 });
+        if (editing) this.list.load();
+        else this.list.reloadAfterCreate();
       },
       error: (err: unknown) => {
         this.message.error(errorMessage(err));
@@ -304,9 +249,9 @@ export class Products {
     this.service.remove(product.id).subscribe({
       next: () => {
         this.message.success(`"${product.name}" silindi`);
-        const { page } = this.query();
-        if (this.rows().length === 1 && page > 1) this.setQuery({ page: page - 1 });
-        else this.load();
+        const { page } = this.list.query();
+        if (this.list.rows().length === 1 && page > 1) this.list.setQuery({ page: page - 1 });
+        else this.list.load();
       },
       error: (err: unknown) => this.message.error(errorMessage(err)),
     });

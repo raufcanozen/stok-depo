@@ -1,9 +1,9 @@
-<app-page-header title="Depolar" [total]="total()">
+<app-page-header title="Depolar" [total]="list.total()">
   <app-search-input
     class="search"
     placeholder="Ad veya konuma göre ara"
-    [value]="query().search"
-    (search)="onSearch($event)"
+    [value]="list.query().search"
+    (search)="list.onSearch($event)"
   />
   @if (canEdit) {
     <button nz-button nzType="primary" (click)="openCreate()">
@@ -15,23 +15,23 @@
 
 <nz-table
   #table
-  [nzData]="rows()"
-  [nzLoading]="loading()"
+  [nzData]="list.rows()"
+  [nzLoading]="list.loading()"
   [nzFrontPagination]="false"
-  [nzTotal]="total() ?? 0"
-  [nzPageIndex]="query().page"
-  [nzPageSize]="query().limit"
+  [nzTotal]="list.total() ?? 0"
+  [nzPageIndex]="list.query().page"
+  [nzPageSize]="list.query().limit"
   nzShowSizeChanger
   [nzScroll]="{ x: '720px' }"
-  (nzPageIndexChange)="onPageChange($event)"
-  (nzPageSizeChange)="onPageSizeChange($event)"
+  (nzPageIndexChange)="list.onPageChange($event)"
+  (nzPageSizeChange)="list.onPageSizeChange($event)"
 >
   <thead>
     <tr>
       <th
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('name')"
-        (nzSortOrderChange)="onSort('name', $event)"
+        (nzSortOrderChange)="list.onSort('name', $event)"
       >
         Ad
       </th>
@@ -41,7 +41,7 @@
         nzWidth="130px"
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('capacity')"
-        (nzSortOrderChange)="onSort('capacity', $event)"
+        (nzSortOrderChange)="list.onSort('capacity', $event)"
       >
         Kapasite
       </th>

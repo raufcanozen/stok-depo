@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
 import { NzIconModule } from 'ng-zorro-antd/icon';
@@ -9,11 +8,12 @@ import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
-import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
+import { NzTableModule } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
 import { ListQuery } from '../../core/http/paginated';
-import { listState } from '../../core/http/list-state';
+import { revealErrors } from '../../core/forms/reveal-errors';
+import { listPage } from '../../core/http/list-page';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { CategoriesService } from './categories.service';
@@ -42,77 +42,17 @@ export class Categories {
   private readonly message = inject(NzMessageService);
   protected readonly auth = inject(AuthService);
 
-  // Yetkiler backend'deki @Roles ile aynı. Buton gizlemek yalnızca kolaylık; asıl kontrol backend'de.
-  protected readonly canEdit = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER');
-  protected readonly canDelete = this.auth.hasRole('ADMIN');
+  // Yetkiler: core/auth/permissions.ts
+  protected readonly canEdit = this.auth.can('catalog.edit');
+  protected readonly canDelete = this.auth.can('catalog.delete');
 
   // ---- Liste ----
-  protected readonly list = listState<ListQuery>({
+  protected readonly list = listPage<Category, ListQuery>((query) => this.service.list(query), {
     page: 1,
     limit: 10,
     sortBy: 'createdAt',
     order: 'desc',
   });
-  protected readonly query = this.list.query;
-  protected readonly rows = signal<Category[]>([]);
-  protected readonly total = signal<number | null>(null);
-  protected readonly loading = signal(false);
-  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
-  private loadSub?: Subscription;
-
-  constructor() {
-    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
-    effect(() => {
-      this.query();
-      untracked(() => this.load());
-    });
-  }
-
-  protected load(): void {
-    this.loading.set(true);
-    this.loadSub?.unsubscribe();
-    this.loadSub = this.service.list(this.query()).subscribe({
-      next: (res) => {
-        this.rows.set(res.data);
-        this.total.set(res.meta.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.message.error(errorMessage(err));
-        this.loading.set(false);
-      },
-    });
-  }
-
-  /** Sorgu değişince listeyi yeniden yükler */
-  private setQuery(change: Partial<ListQuery>): void {
-    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
-    if (!this.list.set(change)) this.load();
-  }
-
-  protected onPageChange(page: number): void {
-    this.setQuery({ page });
-  }
-
-  protected onPageSizeChange(limit: number): void {
-    this.setQuery({ limit, page: 1 });
-  }
-
-  protected onSort(sortBy: string, order: NzTableSortOrder): void {
-    // Başka bir sütuna geçilince eski sütun da \"kaldırıldı\" bildirir; onu yok say
-    if (!order && this.query().sortBy !== sortBy) return;
-    // Sıralama kaldırılırsa varsayılana (en yeni üstte) dön
-    this.setQuery(
-      order
-        ? { sortBy, order: order === 'ascend' ? 'asc' : 'desc' }
-        : { sortBy: 'createdAt', order: 'desc' },
-    );
-  }
-
-  /** Arama kutusu yazma bittikten 300 ms sonra bildirir */
-  protected onSearch(search: string): void {
-    this.setQuery({ search, page: 1 });
-  }
 
   // ---- Ekleme / düzenleme penceresi ----
   protected readonly modalOpen = signal(false);
@@ -142,10 +82,7 @@ export class Categories {
 
   protected save(): void {
     if (this.form.invalid) {
-      Object.values(this.form.controls).forEach((control) => {
-        control.markAsDirty();
-        control.updateValueAndValidity();
-      });
+      revealErrors(this.form);
       return;
     }
 
@@ -166,8 +103,8 @@ export class Categories {
         this.saving.set(false);
         this.modalOpen.set(false);
         // Yeni kayıt en üstte görünsün diye eklemeden sonra ilk sayfaya dön
-        if (editing) this.load();
-        else this.setQuery({ page: 1 });
+        if (editing) this.list.load();
+        else this.list.reloadAfterCreate();
       },
       error: (err: unknown) => {
         // Pencere açık kalır, kullanıcı düzeltip tekrar deneyebilir (ör. aynı ad)
@@ -182,10 +119,7 @@ export class Categories {
     this.service.remove(category.id).subscribe({
       next: () => {
         this.message.success(`"${category.name}" silindi`);
-        // Sayfadaki son kayıt silindiyse bir önceki sayfaya geç
-        const { page } = this.query();
-        if (this.rows().length === 1 && page > 1) this.setQuery({ page: page - 1 });
-        else this.load();
+        this.list.reloadAfterRemove();
       },
       error: (err: unknown) => this.message.error(errorMessage(err)),
     });

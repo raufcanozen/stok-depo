@@ -1,9 +1,9 @@
-<app-page-header title="Kullanıcılar" [total]="total()">
+<app-page-header title="Kullanıcılar" [total]="list.total()">
   <app-search-input
     class="search"
     placeholder="Ad veya e-posta"
-    [value]="query().search"
-    (search)="onSearch($event)"
+    [value]="list.query().search"
+    (search)="list.onSearch($event)"
   />
   <button nz-button nzType="primary" (click)="openCreate()">
     <nz-icon nzType="plus" />
@@ -18,7 +18,7 @@
     nzPlaceHolder="Tüm roller"
     nzAllowClear
     [nzOptions]="roleOptions"
-    [ngModel]="query().role ?? null"
+    [ngModel]="list.query().role ?? null"
     (ngModelChange)="onRoleFilter($event)"
   />
   <nz-select
@@ -26,37 +26,37 @@
     nzPlaceHolder="Aktif ve pasif"
     nzAllowClear
     [nzOptions]="activeOptions"
-    [ngModel]="query().isActive ?? null"
+    [ngModel]="list.query().isActive ?? null"
     (ngModelChange)="onActiveFilter($event)"
   />
 </div>
 
 <nz-table
   #table
-  [nzData]="rows()"
-  [nzLoading]="loading()"
+  [nzData]="list.rows()"
+  [nzLoading]="list.loading()"
   [nzFrontPagination]="false"
-  [nzTotal]="total() ?? 0"
-  [nzPageIndex]="query().page"
-  [nzPageSize]="query().limit"
+  [nzTotal]="list.total() ?? 0"
+  [nzPageIndex]="list.query().page"
+  [nzPageSize]="list.query().limit"
   nzShowSizeChanger
   [nzScroll]="{ x: '820px' }"
-  (nzPageIndexChange)="onPageChange($event)"
-  (nzPageSizeChange)="onPageSizeChange($event)"
+  (nzPageIndexChange)="list.onPageChange($event)"
+  (nzPageSizeChange)="list.onPageSizeChange($event)"
 >
   <thead>
     <tr>
       <th
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('name')"
-        (nzSortOrderChange)="onSort('name', $event)"
+        (nzSortOrderChange)="list.onSort('name', $event)"
       >
         Ad soyad
       </th>
       <th
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('email')"
-        (nzSortOrderChange)="onSort('email', $event)"
+        (nzSortOrderChange)="list.onSort('email', $event)"
       >
         E-posta
       </th>
@@ -66,7 +66,7 @@
         nzWidth="130px"
         [nzSortFn]="true"
         [nzSortOrder]="list.sortOrder('createdAt')"
-        (nzSortOrderChange)="onSort('createdAt', $event)"
+        (nzSortOrderChange)="list.onSort('createdAt', $event)"
       >
         Kayıt tarihi
       </th>

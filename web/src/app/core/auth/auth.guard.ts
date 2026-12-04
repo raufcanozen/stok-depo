@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { Role } from './auth.models';
 import { AuthService } from './auth.service';
+import { Permission } from './permissions';
 
 /** Giriş yapmamış kullanıcıyı giriş sayfasına gönderir, döneceği adresi saklar */
 export const authGuard: CanActivateFn = (_route, state) => {
@@ -11,6 +11,7 @@ export const authGuard: CanActivateFn = (_route, state) => {
   return inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 };
 
+/** Giriş yapmış kullanıcı giriş sayfasını açarsa ana sayfaya gönderir */
 export const guestGuard: CanActivateFn = () => {
   if (inject(AuthService).isLoggedIn()) {
     return inject(Router).createUrlTree(['/']);
@@ -18,9 +19,13 @@ export const guestGuard: CanActivateFn = () => {
   return true;
 };
 
-export function roleGuard(...roles: Role[]): CanActivateFn {
+/**
+ * Yalnızca bu yetkiye sahip rollerin açabileceği sayfalar için. Diğerleri ana sayfaya gider.
+ * Kullanım: canActivate: [permissionGuard('users.manage')]
+ */
+export function permissionGuard(permission: Permission): CanActivateFn {
   return () => {
-    if (inject(AuthService).hasRole(...roles)) {
+    if (inject(AuthService).can(permission)) {
       return true;
     }
     return inject(Router).createUrlTree(['/']);

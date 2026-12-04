@@ -35,12 +35,14 @@
         <h2>Stok değeri</h2>
         <span class="muted small">stok × birim fiyat</span>
       </div>
-      @if (stockValue() !== null) {
-        <p class="value">{{ stockValue() | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}</p>
-        @for (w of warehouseValues(); track w.name) {
+      @if (trends(); as t) {
+        <p class="value">{{ t.stockValue | currency: 'TRY' : 'symbol-narrow' : '1.0-0' }}</p>
+        @for (w of t.warehouseValues; track w.name) {
           <div class="value-row">
             <span class="value-name">{{ w.name }}</span>
-            <span class="value-bar"><span [style.width.%]="share(w)"></span></span>
+            <span class="value-bar"
+              ><span [style.width.%]="share(w, t.warehouseValues[0])"></span
+            ></span>
             <span class="value-figure">{{
               w.value | currency: 'TRY' : 'symbol-narrow' : '1.0-0'
             }}</span>
@@ -56,8 +58,8 @@
         <h2>Son 14 gün</h2>
         <span class="muted small">günlük giriş ve çıkış (adet)</span>
       </div>
-      @if (trend(); as days) {
-        <app-movement-chart [days]="days" />
+      @if (trends(); as t) {
+        <app-movement-chart [days]="t.days" />
       } @else {
         <div class="loading small-loading"><nz-spin nzSimple /></div>
       }
@@ -71,7 +73,7 @@
         <h2>Kritik stok</h2>
         <a routerLink="/products" [queryParams]="{ lowStock: true }">Tümünü gör</a>
       </div>
-      @for (p of lowStock(); track p.id) {
+      @for (p of s.lowStock; track p.id) {
         <a class="meter-row" [routerLink]="['/products', p.id]">
           <span class="meter-name">
             {{ p.name }}
@@ -95,8 +97,8 @@
       } @empty {
         <p class="empty-text">Kritik seviyede ürün yok.</p>
       }
-      @if (s.lowStockCount > lowStock().length) {
-        <p class="more muted">ve {{ s.lowStockCount - lowStock().length }} ürün daha</p>
+      @if (s.lowStockCount > s.lowStock.length) {
+        <p class="more muted">ve {{ s.lowStockCount - s.lowStock.length }} ürün daha</p>
       }
     </section>
 
@@ -106,7 +108,7 @@
         <h2>Açık siparişler</h2>
         <a routerLink="/purchase-orders">Tüm siparişler</a>
       </div>
-      @for (o of openOrders(); track o.id) {
+      @for (o of s.openOrders; track o.id) {
         <a class="order-row" [routerLink]="['/purchase-orders', o.id]">
           <span>
             <span class="order-no">{{ o.orderNumber }}</span>
@@ -147,7 +149,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (m of recentMovements(); track m.id) {
+          @for (m of s.recentMovements; track m.id) {
             <tr>
               <td class="number muted">{{ m.createdAt | date: 'dd.MM HH:mm' }}</td>
               <td>
@@ -155,7 +157,7 @@
               </td>
               <td>{{ movementLabels[m.type] }}</td>
               <td class="right number change" [class.out]="m.newStock < m.previousStock">
-                {{ signedChange(m) }}
+                {{ m | stockChange }}
               </td>
               <td class="muted">{{ m.user.name }}</td>
             </tr>

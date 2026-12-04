@@ -108,7 +108,7 @@
           <td class="number">{{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
           <td>{{ labels[m.type] }}</td>
           <td nzAlign="right" class="number change" [class.out]="m.newStock < m.previousStock">
-            {{ signedChange(m) }}
+            {{ m | stockChange }}
           </td>
           <td nzAlign="right" class="number muted">{{ m.previousStock }} → {{ m.newStock }}</td>
           <td>{{ m.user.name }}</td>

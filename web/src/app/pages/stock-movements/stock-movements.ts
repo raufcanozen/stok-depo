@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -9,7 +9,6 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -19,12 +18,15 @@ import { NzInputNumberModule } from 'ng-zorro-antd/input-number';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
-import { NzTableModule, NzTableSortOrder } from 'ng-zorro-antd/table';
+import { NzTableModule } from 'ng-zorro-antd/table';
+import { StockChangePipe } from '../../shared/pipes/stock-change.pipe';
 import { AuthService } from '../../core/auth/auth.service';
-import { dateStamp, downloadCsv } from '../../core/export/csv';
+import { downloadCsv } from '../../core/export/csv';
+import { endOfDay, localDate, localDateTime, startOfDay } from '../../core/format/date';
 import { errorMessage } from '../../core/http/api-error';
 import { fetchAll } from '../../core/http/fetch-all';
-import { listState } from '../../core/http/list-state';
+import { revealErrors } from '../../core/forms/reveal-errors';
+import { listPage } from '../../core/http/list-page';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { ProductsService } from '../products/products.service';
@@ -40,6 +42,7 @@ import { StockMovementsService } from './stock-movements.service';
 @Component({
   selector: 'app-stock-movements',
   imports: [
+    StockChangePipe,
     DatePipe,
     FormsModule,
     ReactiveFormsModule,
@@ -66,9 +69,9 @@ export class StockMovements {
   protected readonly auth = inject(AuthService);
   protected readonly labels = MOVEMENT_LABELS;
 
-  // Yetkiler backend'deki @Roles ile aynı
-  protected readonly canMove = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER', 'STAFF');
-  protected readonly canAdjust = this.auth.hasRole('ADMIN', 'WAREHOUSE_MANAGER');
+  // Yetkiler: core/auth/permissions.ts
+  protected readonly canMove = this.auth.can('stock.move');
+  protected readonly canAdjust = this.auth.can('stock.adjust');
 
   /** Tür filtresi ve formdaki tür seçenekleri */
   protected readonly typeOptions: NzSelectOptionInterface[] = (
@@ -81,42 +84,23 @@ export class StockMovements {
   protected readonly productOptions = signal<NzSelectOptionInterface[]>([]);
 
   // ---- Liste ----
-  protected readonly list = listState<StockMovementQuery>({
-    page: 1,
-    limit: 20,
-    sortBy: 'createdAt',
-    order: 'desc',
-  });
-  protected readonly query = this.list.query;
-  protected readonly rows = signal<StockMovement[]>([]);
-  protected readonly total = signal<number | null>(null);
-  protected readonly loading = signal(false);
+  protected readonly list = listPage<StockMovement, StockMovementQuery>(
+    (query) => this.service.list(query),
+    {
+      page: 1,
+      limit: 20,
+      sortBy: 'createdAt',
+      order: 'desc',
+    },
+  );
   /** Tarih seçicide görünen aralık, sorgudaki tarihlerden */
   protected readonly dateRange = computed(() => {
-    const { startDate, endDate } = this.query();
+    const { startDate, endDate } = this.list.query();
     return startDate && endDate ? [new Date(startDate), new Date(endDate)] : [];
   });
-  /** Süren liste isteği: yenisi başlarken iptal edilir (eski yanıt yeni sonucu ezmesin) */
-  private loadSub?: Subscription;
 
   /** Gelecek tarihler seçilemez */
   protected readonly disableFuture = (date: Date): boolean => date > new Date();
-
-  protected load(): void {
-    this.loading.set(true);
-    this.loadSub?.unsubscribe();
-    this.loadSub = this.service.list(this.query()).subscribe({
-      next: (res) => {
-        this.rows.set(res.data);
-        this.total.set(res.meta.total);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.message.error(errorMessage(err));
-        this.loading.set(false);
-      },
-    });
-  }
 
   /** Ürün filtresi ve formdaki ürün listesi için (backend en fazla 100 kayıt verir) */
   private loadProducts(): void {
@@ -129,41 +113,20 @@ export class StockMovements {
     });
   }
 
-  private setQuery(change: Partial<StockMovementQuery>): void {
-    // Sorgu aynı kaldıysa (ör. zaten 1. sayfadayken) adres değişmez; liste elle yenilenir
-    if (!this.list.set(change)) this.load();
-  }
-
-  protected onPageChange(page: number): void {
-    this.setQuery({ page });
-  }
-
-  protected onPageSizeChange(limit: number): void {
-    this.setQuery({ limit, page: 1 });
-  }
-
-  protected onSort(order: NzTableSortOrder): void {
-    this.setQuery({ order: order === 'ascend' ? 'asc' : 'desc' });
-  }
-
-  protected onSearch(search: string): void {
-    this.setQuery({ search, page: 1 });
-  }
-
   protected onTypeFilter(type: MovementType | null): void {
-    this.setQuery({ type: type ?? undefined, page: 1 });
+    this.list.setQuery({ type: type ?? undefined, page: 1 });
   }
 
   protected onProductFilter(productId: number | null): void {
-    this.setQuery({ productId: productId ?? undefined, page: 1 });
+    this.list.setQuery({ productId: productId ?? undefined, page: 1 });
   }
 
   /** Seçilen günlerin tamamı dahil: başlangıç 00:00, bitiş 23:59 */
   protected onDateRange(range: Date[] | null): void {
     const [start, end] = range ?? [];
-    this.setQuery({
-      startDate: start ? new Date(new Date(start).setHours(0, 0, 0, 0)).toISOString() : undefined,
-      endDate: end ? new Date(new Date(end).setHours(23, 59, 59, 999)).toISOString() : undefined,
+    this.list.setQuery({
+      startDate: start ? startOfDay(start).toISOString() : undefined,
+      endDate: end ? endOfDay(end).toISOString() : undefined,
       page: 1,
     });
   }
@@ -174,10 +137,10 @@ export class StockMovements {
   /** Mevcut filtrelerle tüm hareketleri çekip CSV olarak indirir */
   protected exportCsv(): void {
     this.exporting.set(true);
-    fetchAll((page, limit) => this.service.list({ ...this.query(), page, limit })).subscribe({
+    fetchAll((page, limit) => this.service.list({ ...this.list.query(), page, limit })).subscribe({
       next: (movements) => {
         downloadCsv(
-          `stok-hareketleri-${dateStamp()}.csv`,
+          `stok-hareketleri-${localDate()}.csv`,
           [
             'Tarih',
             'SKU',
@@ -191,7 +154,7 @@ export class StockMovements {
             'Not',
           ],
           movements.map((m) => [
-            this.csvDate(m.createdAt),
+            localDateTime(new Date(m.createdAt)),
             m.product.sku,
             m.product.name,
             this.labels[m.type],
@@ -212,19 +175,6 @@ export class StockMovements {
     });
   }
 
-  /** CSV'deki tarih: 30.11.2026 14:05 (yerel saat) */
-  private csvDate(iso: string): string {
-    const d = new Date(iso);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-
-  /** Tabloda gösterilen işaretli değişim: +10, −5 */
-  protected signedChange(m: StockMovement): string {
-    const diff = m.newStock - m.previousStock;
-    return diff > 0 ? `+${diff}` : diff < 0 ? `−${-diff}` : '0';
-  }
-
   // ---- Yeni hareket penceresi ----
   protected readonly modalOpen = signal(false);
   protected readonly saving = signal(false);
@@ -242,11 +192,6 @@ export class StockMovements {
   });
 
   constructor() {
-    // Sorgu her değiştiğinde (filtre, sayfa, geri tuşu) liste yeniden yüklenir
-    effect(() => {
-      this.query();
-      untracked(() => this.load());
-    });
     this.loadProducts();
 
     // Sayımda girilen değer "gerçek stok" olduğu için 0 olabilir; giriş/çıkışta en az 1
@@ -263,7 +208,7 @@ export class StockMovements {
 
   protected openCreate(): void {
     this.form.reset({
-      productId: this.query().productId ?? null,
+      productId: this.list.query().productId ?? null,
       type: 'IN',
       quantity: 1,
       note: '',
@@ -277,10 +222,7 @@ export class StockMovements {
 
   protected save(): void {
     if (this.form.invalid) {
-      Object.values(this.form.controls).forEach((control) => {
-        control.markAsDirty();
-        control.updateValueAndValidity();
-      });
+      revealErrors(this.form);
       return;
     }
 
@@ -302,7 +244,7 @@ export class StockMovements {
         );
         this.saving.set(false);
         this.modalOpen.set(false);
-        this.setQuery({ page: 1 });
+        this.list.setQuery({ page: 1 });
       },
       error: (err: unknown) => {
         this.message.error(errorMessage(err));
