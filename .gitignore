@@ -9,3 +9,5 @@ coverage/
 !.vscode/extensions.json
 *.tsbuildinfo
 api/src/generated/
+.env.prod
+backups/

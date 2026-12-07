@@ -1,5 +1,6 @@
 import {ConfigService} from '@nestjs/config';
 import {NestFactory} from '@nestjs/core';
+import type {NestExpressApplication} from '@nestjs/platform-express';
 import {DocumentBuilder, SwaggerModule} from '@nestjs/swagger';
 import {AppModule} from './app.module.js';
 import {setupApp} from './app.setup.js';
@@ -35,9 +36,13 @@ const SWAGGER_DESCRIPTION = `
 `;
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const config = app.get(ConfigService);
+
+  const trustProxy = config.get<string>('TRUST_PROXY');
+  if (trustProxy) app.set('trust proxy', Number(trustProxy));
+
   setupApp(app);
-  app.enableShutdownHooks();
 
   // Swagger dokümantasyonu: http://localhost:3000/api/docs
   const swaggerConfig = new DocumentBuilder()
@@ -51,7 +56,6 @@ async function bootstrap() {
     swaggerOptions: { persistAuthorization: true },
   });
 
-  const config = app.get(ConfigService);
   const port = config.get<number>('PORT', 3000);
 
   await app.listen(port);

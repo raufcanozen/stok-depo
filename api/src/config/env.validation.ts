@@ -17,7 +17,7 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     errors.push("JWT_ACCESS_EXPIRES_IN '15m', '1h' gibi bir süre olmalı");
   }
 
-  for (const key of ['JWT_REFRESH_EXPIRES_DAYS','PORT','THROTTLE_LIMIT']) {
+    for (const key of ['JWT_REFRESH_EXPIRES_DAYS', 'PORT', 'THROTTLE_LIMIT', 'TRUST_PROXY']) {
     const value = text(key);
     if (value && !/^[1-9]\d*$/.test(value)) {
       errors.push(`${key} pozitif bir tam sayı olmalı`);

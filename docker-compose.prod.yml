@@ -1,0 +1,62 @@
+# Uygulamanın tamamı (veritabanı + API + web) Docker'da.
+# Kullanım: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+name: stok-depo-prod
+
+x-database-url: &database-url postgresql://${POSTGRES_USER:-stok}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil}@db:5432/${POSTGRES_DB:-stok_depo}?schema=public
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stok}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil}
+      POSTGRES_DB: ${POSTGRES_DB:-stok_depo}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Migration'ları bir kez çalıştırır ve kapanır (Prisma CLI yalnızca bu imajda var)
+  migrate:
+    build:
+      context: ./api
+      target: build
+    environment:
+      DATABASE_URL: *database-url
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET tanımlı değil}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_DAYS: ${JWT_REFRESH_EXPIRES_DAYS:-7}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-300}
+      # Önünde tek bir proxy (nginx) var: istemci IP'si X-Forwarded-For'dan okunur
+      TRUST_PROXY: 1
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
