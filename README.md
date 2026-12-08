@@ -1,7 +1,143 @@
-### Stok ve Depo Yönetim Sistemi ###
+# Stock and Warehouse Management System
 
-ürün hareketi, depo, stok, tedarikçi ve sipariş süreçlerini yönetmek amaçlı uygulama.
+A web application for managing products, warehouses, stock movements, suppliers and purchase orders, with role-based access control.
 
-### Proje Yapısı ###
-backend:   NestJS REST API (Prisma, PostgreSQL, JWT, Swagger)
-frontend:  React arayüzü (Vite, TypeScript)
+## Project Overview
+
+The system provides:
+
+- **Product management:** Products with category and warehouse, unique SKU, critical stock level
+- **Stock movements:** Stock in, stock out and stock count adjustment. Every movement stores the previous and new stock; stock can never go negative.
+- **Purchase orders:** Multi-line orders with an approval workflow; received orders are added to stock automatically
+- **Role-based access control:** Admin, Warehouse Manager, Staff and Viewer roles
+- **Dashboard:** Summary figures, critical stock alerts, stock value by warehouse, 14-day movement chart
+- **Lists:** Pagination, search, filtering, sorting and CSV export
+- **Audit log:** Every data-changing action is recorded with who, when and from which IP
+- **One-command setup:** Database, API and web start together with Docker
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|------------|
+| Backend API | Node.js 22 + NestJS 12 + TypeScript (ESM) |
+| Frontend | Angular 22 + NG-ZORRO 22 + TypeScript |
+| Database | PostgreSQL 17 |
+| ORM | Prisma 7 |
+| Auth | JWT (access token) + single-use refresh token |
+| API documentation | Swagger (OpenAPI) |
+| Testing | Vitest, Supertest |
+| Deployment | Docker, Docker Compose, nginx |
+
+## Documentation
+
+All project documentation is located in the `/docs` directory:
+
+| Document | Description |
+|----------|-------------|
+| [01-architecture.md](docs/01-architecture.md) | Architecture, layers and request flow |
+| [02-database-design.md](docs/02-database-design.md) | Database schema, relations and constraints |
+| [03-api-spec.md](docs/03-api-spec.md) | REST API endpoints, permissions and error format |
+| [04-security.md](docs/04-security.md) | Security design |
+| [05-setup.md](docs/05-setup.md) | Setup, environment variables, backups and troubleshooting |
+| [06-testing.md](docs/06-testing.md) | Testing strategy and how to run the tests |
+| [07-roadmap.md](docs/07-roadmap.md) | Development milestones and future work |
+| [openapi.json](docs/openapi.json) | OpenAPI schema |
+| [api-dokumantasyonu.html](docs/api-dokumantasyonu.html) | HTML version of the API documentation |
+
+The live Swagger UI is available at `/api/docs` in the running application.
+
+> The user interface and API messages are in Turkish.
+
+## Getting Started
+
+### Prerequisites
+
+- Docker and Docker Compose (buildx 0.17 or later)
+- For local development: Node.js 22
+
+### Run with a single command
+
+From the project root:
+
+```bash
+./start.sh
+```
+
+On the first run it:
+- Generates random secrets and writes them to `.env.prod`.
+- Builds the images and applies the database migrations.
+- Loads sample data and test users.
+
+The application opens at `http://localhost:8080` and Swagger at `http://localhost:8080/api/docs`.
+
+To stop:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod down
+```
+
+On Windows, run `./start.sh` in Git Bash or WSL. For manual setup, the development environment and troubleshooting, see [05-setup.md](docs/05-setup.md).
+
+### Test users
+
+All passwords are `Sifre123!`.
+
+| Email | Role |
+|-------|------|
+| admin@stokdepo.com | ADMIN |
+| mudur@stokdepo.com | WAREHOUSE_MANAGER |
+| personel@stokdepo.com | STAFF |
+| izleyici@stokdepo.com | VIEWER |
+
+### Project Structure
+
+```
+stok-depo/
+├── api/                      NestJS REST API
+│   ├── prisma/               Schema, migrations, seed
+│   ├── src/                  Modules (auth, products, stock-movements, purchase-orders ...)
+│   ├── test/                 E2E tests
+│   └── Dockerfile
+├── web/                      Angular frontend
+│   ├── src/app/              Pages, services, shared components
+│   ├── nginx.conf            Production server and /api proxy
+│   └── Dockerfile
+├── docs/                     Documentation
+├── scripts/backup-db.sh      Database backup
+├── start.sh                  One-command startup
+├── docker-compose.yml        Development: database only
+└── docker-compose.prod.yml   Full stack: database + API + web
+```
+
+## Development Roadmap
+
+| Milestone | Description | Status |
+|-----------|-------------|--------|
+| M1 | Foundation: NestJS, Prisma, PostgreSQL, error handling, Swagger | Done |
+| M2 | Authentication and user management | Done |
+| M3 | Categories, warehouses, suppliers and products | Done |
+| M4 | Stock movements | Done |
+| M5 | Purchase orders | Done |
+| M6 | Tests, security and audit log | Done |
+| M7 | Angular frontend | Done |
+| M8 | Dashboard, CSV export and improvements | Done |
+| M9 | Docker deployment and documentation | Done |
+
+See [07-roadmap.md](docs/07-roadmap.md) for details and future work.
+
+## Security
+
+- JWT authentication with refresh token rotation (reuse of a token revokes all sessions)
+- Role-based access control (all endpoints are protected by default)
+- Passwords hashed with bcrypt
+- Rate limiting (general and for login attempts)
+- Input validation with DTOs; unknown fields are rejected
+- Parameterized queries via Prisma (SQL injection prevention)
+- Security headers (helmet)
+- Audit log without passwords or tokens
+
+See [04-security.md](docs/04-security.md) for the complete security design.
+
+## License
+
+This project was developed as part of an internship.

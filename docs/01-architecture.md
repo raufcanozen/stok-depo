@@ -1,0 +1,74 @@
+# 01 - Architecture
+
+## Overview
+
+```mermaid
+flowchart LR
+    B[Browser] -->|HTTP :8080| N[nginx<br/>web container]
+    N -->|static files| B
+    N -->|/api| A[NestJS API<br/>api container]
+    A -->|Prisma| D[(PostgreSQL 17<br/>db container)]
+```
+
+- The browser only talks to nginx. nginx serves the compiled Angular files and forwards requests starting with `/api` to the API. Since everything is served from the same origin, no CORS is needed.
+- The API and the database do not expose any ports to the outside.
+- In the Docker setup, a one-off `migrate` service applies the migrations before the API starts.
+
+## Backend (api/)
+
+The backend is split into NestJS modules; each module has its own controller, service and DTOs.
+
+| Module | Responsibility |
+|--------|----------------|
+| `auth` | Register, login, token refresh, logout; guards and decorators |
+| `users` | User management (Admin only) |
+| `categories`, `warehouses`, `suppliers` | Master data |
+| `products` | Products, SKU checks, filters |
+| `stock-movements` | Stock movements and the stock ledger |
+| `purchase-orders` | Orders and status transition rules |
+| `audit` | Audit log |
+| `common` | Exception filter, pagination, rate limiting, shared validators |
+| `config` | Environment variable validation |
+| `prisma` | Database connection |
+
+### Request pipeline
+
+```
+Request
+ → helmet (security headers)
+ → requestLogger (request id, X-Request-Id header, timing log)
+ → ApiThrottlerGuard (general rate limit)
+ → JwtAuthGuard (valid token + user still active?)
+ → RolesGuard (@Roles check)
+ → ValidationPipe (DTO validation and transformation)
+ → Controller → Service → Prisma → PostgreSQL
+ → AuditInterceptor (records successful changes)
+ → AllExceptionsFilter (consistent error response on failure)
+```
+
+### Key design decisions
+
+- **Protected by default:** Guards are applied globally. An endpoint is public only when marked with `@Public()`, so a forgotten endpoint never ends up unprotected.
+- **Stock ledger (`StockLedgerService`):** The only place that changes stock. Product creation (initial stock), stock in/out, count adjustment and order receipt all go through this service. Every change is written together with a movement record in the same transaction.
+- **Concurrency:** Stock is decreased with a conditional update (`stock >= quantity`), so two simultaneous stock-outs cannot drive stock below zero.
+- **Order rules (`order-status.policy.ts`):** Which role may set which status, and which transitions are allowed, are defined in a single file.
+- **Auth services:** Password handling lives in `PasswordService` and refresh token handling in `RefreshTokenService`. Both `AuthService` and `UsersService` use them.
+- **Single source of configuration:** `app.setup.ts` holds the global application setup. Both `main.ts` and the e2e tests use it, so tests run with the real configuration.
+
+## Frontend (web/)
+
+An Angular application using standalone components, signals and zoneless change detection.
+
+| Folder | Contents |
+|--------|----------|
+| `core/auth` | Session, token-refreshing interceptor, guards, permission map (`permissions.ts`) |
+| `core/http` | Shared CRUD service, list page helper, list state synced with the URL |
+| `core/export` | CSV export |
+| `layout` | Main layout and role-based menu |
+| `pages` | Dashboard, products, product detail, stock movements, purchase orders, categories, warehouses, suppliers, users |
+| `shared` | Page header, search box, shared pipes |
+
+- **Permissions in one place:** `permissions.ts` defines which role can perform which action. Buttons, menus and route guards all read from it.
+- **Session:** When the access token expires, the interceptor silently gets a new one with the refresh token and retries the request.
+- **List state:** Page, sorting, search and filters are kept in the URL. Reloading the page or sharing the link opens the same list.
+- **Performance:** Pages are lazy-loaded on first visit and then preloaded in the background.
