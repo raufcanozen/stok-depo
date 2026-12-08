@@ -80,7 +80,7 @@ On Windows, run `./start.sh` in Git Bash or WSL. For manual setup, the developme
 
 ### Test users
 
-All passwords are `Sifre123!`.
+These users are created by the seed script (`api/prisma/seed.ts`).
 
 | Email | Role |
 |-------|------|
