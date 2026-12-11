@@ -1,0 +1,2 @@
+# Kabuk betikleri Windows'tta da Unix satır sonlarıyla insin (yoksa bash çalıştıramaz)
+*.sh text eol=lf
