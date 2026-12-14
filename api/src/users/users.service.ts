@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserResponseDto } from '../auth/dto/auth-response.dto.js';
+import { NewPasswordDto } from '../auth/dto/new-password.dto.js';
 import { PasswordService } from '../auth/password.service.js';
 import { RefreshTokenService } from '../auth/refresh-token.service.js';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
@@ -95,5 +96,20 @@ export class UsersService {
       }
       return user;
     });
+  }
+
+  /**
+   * Admin'in bir kullanıcıya yeni şifre belirlemesi (şifresini unutan kullanıcı için).
+   * Kullanıcının açık oturumları kapanır. Admin kendi şifresini buradan değil,
+   * mevcut şifresini girerek "şifre değiştir" ile değiştirir.
+   */
+  async resetPassword(id: number, dto: NewPasswordDto, currentUserId: number): Promise<void> {
+    if (id === currentUserId) {
+      throw new BadRequestException(
+        'Kendi şifrenizi buradan sıfırlayamazsınız; mevcut şifrenizle "Şifre değiştir"i kullanın',
+      );
+    }
+    await this.findOne(id); // yoksa 404
+    await this.passwords.replace(id, dto.newPassword);
   }
 }

@@ -27,12 +27,23 @@
           <span class="name">{{ user.name }}</span>
           <span class="role">{{ roleLabels[user.role] }}</span>
         </div>
+        <button
+          nz-button
+          nzType="text"
+          aria-label="Şifre değiştir"
+          (click)="changingPassword.set(true)"
+        >
+          <nz-icon nzType="lock" />
+          <span class="wide-only">Şifre değiştir</span>
+        </button>
         <button nz-button nzType="text" (click)="auth.logout()">
           <nz-icon nzType="logout" />
           Çıkış yap
         </button>
       }
     </nz-header>
+
+    <app-change-password [(open)]="changingPassword" />
 
     <nz-content class="content">
       <router-outlet />

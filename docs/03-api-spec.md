@@ -24,6 +24,7 @@ Abbreviations: **A** = ADMIN, **M** = WAREHOUSE_MANAGER, **S** = STAFF, **V** = 
 | POST | `/api/auth/refresh-token` | Public | New token pair (the old refresh token becomes invalid) |
 | POST | `/api/auth/logout` | Public | Revokes the given refresh token |
 | GET | `/api/auth/me` | All | Current user's details |
+| POST | `/api/auth/change-password` | All | Change own password (`currentPassword`, `newPassword`); all of the user's sessions are closed |
 
 ### Users
 
@@ -33,6 +34,9 @@ Abbreviations: **A** = ADMIN, **M** = WAREHOUSE_MANAGER, **S** = STAFF, **V** = 
 | GET | `/api/users/:id` | A |
 | POST | `/api/users` | A |
 | PATCH | `/api/users/:id` | A |
+| POST | `/api/users/:id/reset-password` | A |
+
+`reset-password` sets a new password (`newPassword`) for a user who forgot theirs and closes all of that user's sessions. An Admin cannot reset their own password this way; they use `change-password` with their current password.
 
 ### Categories, Warehouses, Suppliers, Products
 

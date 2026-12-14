@@ -40,7 +40,7 @@
   [nzPageIndex]="list.query().page"
   [nzPageSize]="list.query().limit"
   nzShowSizeChanger
-  [nzScroll]="{ x: '820px' }"
+  [nzScroll]="{ x: '920px' }"
   (nzPageIndexChange)="list.onPageChange($event)"
   (nzPageSizeChange)="list.onPageSizeChange($event)"
 >
@@ -70,7 +70,7 @@
       >
         Kayıt tarihi
       </th>
-      <th nzWidth="100px" nzRight>İşlemler</th>
+      <th nzWidth="200px" nzRight>İşlemler</th>
     </tr>
   </thead>
   <tbody>
@@ -109,6 +109,12 @@
         <td class="number muted">{{ user.createdAt | date: 'dd.MM.yyyy' }}</td>
         <td nzRight>
           <button nz-button nzType="link" nzSize="small" (click)="openEdit(user)">Düzenle</button>
+          <!-- Admin kendi şifresini üst çubuktaki "Şifre değiştir" ile değiştirir -->
+          @if (user.id !== meId) {
+            <button nz-button nzType="link" nzSize="small" (click)="openReset(user)">
+              Şifre sıfırla
+            </button>
+          }
         </td>
       </tr>
     }
@@ -180,6 +186,38 @@
           </nz-form-item>
         }
       </div>
+      <button type="submit" hidden></button>
+    </form>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  [nzVisible]="resetting() !== null"
+  [nzTitle]="'Şifre sıfırla: ' + (resetting()?.name ?? '')"
+  nzOkText="Şifreyi belirle"
+  nzCancelText="Vazgeç"
+  [nzOkLoading]="resetSaving()"
+  (nzOnOk)="saveReset()"
+  (nzOnCancel)="closeReset()"
+>
+  <ng-container *nzModalContent>
+    <form nz-form nzLayout="vertical" [formGroup]="resetForm" (ngSubmit)="saveReset()">
+      <nz-form-item>
+        <nz-form-label nzFor="newPassword" nzRequired>Yeni geçici şifre</nz-form-label>
+        <nz-form-control
+          nzErrorTip="En az 8 karakter; en az bir harf ve bir rakam"
+          nzExtra="Kullanıcıya bu şifreyi iletin. Açık oturumları kapanır; giriş yapınca kendi şifresini belirleyebilir."
+        >
+          <nz-input-password>
+            <input
+              nz-input
+              id="newPassword"
+              formControlName="newPassword"
+              autocomplete="new-password"
+            />
+          </nz-input-password>
+        </nz-form-control>
+      </nz-form-item>
       <button type="submit" hidden></button>
     </form>
   </ng-container>

@@ -7,7 +7,7 @@ The project was developed following a 32-day plan.
 | Milestone | Scope | Status |
 |-----------|-------|--------|
 | **M1 - Foundation** | NestJS project, PostgreSQL (Docker), Prisma schema and initial migration, global exception filter, ValidationPipe, Swagger, seed | Done |
-| **M2 - Authentication and users** | Register, login, JWT, refresh token rotation, logout, `/auth/me`, role guard, user management | Done |
+| **M2 - Authentication and users** | Register, login, JWT, refresh token rotation, logout, `/auth/me`, role guard, user management, password change and Admin password reset | Done |
 | **M3 - Master data** | Shared pagination; CRUD for categories, warehouses, suppliers and products; SKU checks; product filters and delete rules | Done |
 | **M4 - Stock movements** | Stock in/out (transactions, negative stock prevention), movement list and filters, stock count adjustment | Done |
 | **M5 - Purchase orders** | Multi-line orders, status workflow, automatic stock in on receipt | Done |
@@ -21,7 +21,7 @@ The project was developed following a 32-day plan.
 | Item | Description |
 |------|-------------|
 | CI | GitHub Actions running tests and builds on every push |
-| Password reset and email verification | Single-use links sent by email |
+| Forgot password by email and email verification | Self-service reset with single-use links sent by email (today an Admin resets passwords) |
 | Two-factor authentication (2FA) | Especially for Admin accounts |
 | Multi-warehouse stock | Stock of the same product in several warehouses and transfers between them |
 | Notifications | Email or in-app alerts for critical stock |

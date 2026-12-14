@@ -1,10 +1,22 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -15,6 +27,7 @@ import type { JwtPayload } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { UserResponseDto } from '../auth/dto/auth-response.dto.js';
+import { NewPasswordDto } from '../auth/dto/new-password.dto.js';
 import { ApiPaginatedResponse } from '../common/decorators/api-paginated-response.decorator.js';
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
 import { Role } from '../generated/prisma/enums.js';
@@ -66,5 +79,21 @@ export class UsersController {
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
     return this.usersService.update(id, dto, currentUser.sub);
+  }
+
+  @Post(':id/reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Kullanıcının şifresini sıfırlama: yeni şifre belirlenir, kullanıcının tüm oturumları kapanır',
+  })
+  @ApiNoContentResponse({ description: 'Şifre sıfırlandı' })
+  @ApiBadRequestResponse({ description: 'Geçersiz şifre veya admin kendi şifresini sıfırlamaya çalışıyor' })
+  @ApiNotFoundResponse({ description: 'Kullanıcı bulunamadı' })
+  resetPassword(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: NewPasswordDto,
+    @CurrentUser() currentUser: JwtPayload,
+  ): Promise<void> {
+    return this.usersService.resetPassword(id, dto, currentUser.sub);
   }
 }

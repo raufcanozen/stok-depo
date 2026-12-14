@@ -21,15 +21,13 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { ROLE_LABELS, Role } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { errorMessage } from '../../core/http/api-error';
+import { PASSWORD_VALIDATORS } from '../../core/forms/password';
 import { revealErrors } from '../../core/forms/reveal-errors';
 import { listPage } from '../../core/http/list-page';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { ManagedUser, UserQuery } from './user.models';
 import { UsersService } from './users.service';
-
-/** Backend'deki şifre kuralı: en az bir harf ve bir rakam */
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d)/;
 
 /** Kullanıcı yönetimi: yalnızca Admin (route'ta permissionGuard, backend'de @Roles) */
 @Component({
@@ -114,15 +112,7 @@ export class Users {
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
-    password: [
-      '',
-      [
-        Validators.required,
-        Validators.minLength(8),
-        Validators.maxLength(72),
-        Validators.pattern(PASSWORD_PATTERN),
-      ],
-    ],
+    password: ['', PASSWORD_VALIDATORS],
     role: new FormControl<Role>('STAFF', { nonNullable: true }),
     isActive: [true],
   });
@@ -195,6 +185,45 @@ export class Users {
       error: (err: unknown) => {
         this.message.error(errorMessage(err));
         this.saving.set(false);
+      },
+    });
+  }
+
+  // ---- Şifre sıfırlama penceresi ----
+  /** Şifresi sıfırlanan kullanıcı (null: pencere kapalı) */
+  protected readonly resetting = signal<ManagedUser | null>(null);
+  protected readonly resetSaving = signal(false);
+  protected readonly resetForm = inject(NonNullableFormBuilder).group({
+    newPassword: ['', PASSWORD_VALIDATORS],
+  });
+
+  protected openReset(user: ManagedUser): void {
+    this.resetForm.reset();
+    this.resetting.set(user);
+  }
+
+  protected closeReset(): void {
+    this.resetting.set(null);
+  }
+
+  protected saveReset(): void {
+    const user = this.resetting();
+    if (!user) return;
+    if (this.resetForm.invalid) {
+      revealErrors(this.resetForm);
+      return;
+    }
+
+    this.resetSaving.set(true);
+    this.service.resetPassword(user.id, this.resetForm.getRawValue().newPassword).subscribe({
+      next: () => {
+        this.message.success(`${user.name} için yeni şifre belirlendi; açık oturumları kapatıldı`);
+        this.resetSaving.set(false);
+        this.resetting.set(null);
+      },
+      error: (err: unknown) => {
+        this.message.error(errorMessage(err));
+        this.resetSaving.set(false);
       },
     });
   }

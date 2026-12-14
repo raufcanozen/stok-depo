@@ -9,6 +9,7 @@ import { NzMenuModule } from 'ng-zorro-antd/menu';
 import { ROLE_LABELS } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { Permission } from '../../core/auth/permissions';
+import { ChangePassword } from '../change-password/change-password';
 
 interface MenuItem {
   label: string;
@@ -41,6 +42,7 @@ const MENU: MenuItem[] = [
     NzIconModule,
     NzLayoutModule,
     NzMenuModule,
+    ChangePassword,
   ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.css',
@@ -56,6 +58,9 @@ export class MainLayout {
 
   /** Yan menü kapalı mı? Geniş ekranda NG-ZORRO açık tutar, dar ekranda kapatır. */
   protected readonly collapsed = signal(false);
+
+  /** "Şifre değiştir" penceresi açık mı? */
+  protected readonly changingPassword = signal(false);
 
   constructor() {
     // Dar ekranda bir sayfaya geçilince menü kendiliğinden kapanır (içeriği örtmesin)

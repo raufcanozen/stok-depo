@@ -65,6 +65,11 @@ export class AuthService {
     return this.refreshInFlight;
   }
 
+  /** Kendi şifresini değiştirme. Başarılı olunca backend tüm oturumları kapatır. */
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.post<void>('/api/auth/change-password', { currentPassword, newPassword });
+  }
+
   /** Kullanıcı "Çıkış yap" dediğinde */
   logout(): void {
     const refreshToken = this.session()?.refreshToken;

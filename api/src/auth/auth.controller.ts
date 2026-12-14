@@ -16,6 +16,7 @@ import type { JwtPayload } from './auth.types.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
 import { Public } from './decorators/public.decorator.js';
 import { AuthResponseDto, UserResponseDto } from './dto/auth-response.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -78,5 +79,20 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Token yok, geçersiz veya süresi dolmuş' })
   me(@CurrentUser() user: JwtPayload): Promise<UserResponseDto> {
     return this.authService.me(user.sub);
+  }
+
+  @Post('change-password')
+  @UseGuards(AuthThrottlerGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Kendi şifresini değiştirme: mevcut şifre gerekir, kullanıcının tüm oturumları kapanır',
+  })
+  @ApiNoContentResponse({ description: 'Şifre değiştirildi' })
+  @ApiBadRequestResponse({ description: 'Mevcut şifre hatalı veya yeni şifre kurallara uymuyor' })
+  @ApiUnauthorizedResponse({ description: 'Token yok, geçersiz veya süresi dolmuş' })
+  @ApiTooManyRequestsResponse({ description: 'Dakikada 10 denemeden fazlası' })
+  changePassword(@CurrentUser() user: JwtPayload, @Body() dto: ChangePasswordDto): Promise<void> {
+    return this.authService.changePassword(user.sub, dto);
   }
 }

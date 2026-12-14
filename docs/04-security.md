@@ -12,6 +12,9 @@
 | Refresh token | 48 random bytes. Only its SHA-256 hash is stored. Valid for 7 days. |
 | Token rotation | Each refresh invalidates the old refresh token. If a used token is presented again, it is treated as stolen and all of the user's sessions are revoked. |
 | Logout | The refresh token is revoked in the database. |
+| Password change | Users change their own password by entering the current one. A wrong current password returns 400; the new password must differ from the current one. |
+| Password reset | An Admin can set a new password for another user (e.g. a forgotten password). Admins cannot reset their own password this way. |
+| After a password change or reset | All of the user's refresh tokens are revoked, so other sessions cannot get new access tokens. The UI logs the user out after a change. |
 
 ## Authorization
 
@@ -28,7 +31,8 @@
 | Stock count adjustment | ✓ | ✓ | | |
 | Create, approve, cancel orders | ✓ | ✓ | | |
 | Receive orders | ✓ | ✓ | ✓ | |
-| User management | ✓ | | | |
+| Change own password | ✓ | ✓ | ✓ | ✓ |
+| User management, password reset | ✓ | | | |
 
 ## Rate limiting
 
@@ -62,7 +66,7 @@ In the Docker setup, requests arrive through nginx. With `TRUST_PROXY=1`, the AP
 ## Audit log
 
 - Every successful data-changing request (POST, PUT, PATCH, DELETE) is written to the `audit_logs` table: user, request id, path, affected record, status code, body and IP.
-- `password`, `passwordHash`, `refreshToken` and `accessToken` fields are removed before the record is written.
+- `password`, `passwordHash`, `currentPassword`, `newPassword`, `refreshToken` and `accessToken` fields are removed before the record is written.
 - Login/logout requests are not recorded.
 
 ## Known limitations
@@ -70,4 +74,6 @@ In the Docker setup, requests arrive through nginx. With `TRUST_PROXY=1`, the AP
 - Session data is stored in the browser's `localStorage`. This is weaker against XSS than an httpOnly cookie. Switching to cookies would change the API's authentication contract, so it has not been done.
 - Rate limit counters are kept in memory. If several API instances run, each counts separately.
 - The application runs over plain HTTP. If exposed to the internet, it must be put behind a server that provides HTTPS.
+- After a password change or reset, an access token that was already issued stays valid until it expires (at most 15 minutes); only new tokens are blocked.
+- There is no self-service "forgot password" by email; an Admin resets the password instead.
 - The seeded test users have publicly known passwords. In real use, change their passwords or deactivate them.

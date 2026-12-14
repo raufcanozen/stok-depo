@@ -30,7 +30,8 @@ const SWAGGER_DESCRIPTION = `
 | Sayım düzeltmesi (ADJUSTMENT) | ✓ | ✓ | | |
 | Sipariş oluşturma, onaylama, iptal | ✓ | ✓ | | |
 | Sipariş teslim alma (RECEIVED) | ✓ | ✓ | ✓ | |
-| Kullanıcı yönetimi | ✓ | | | |
+| Kendi şifresini değiştirme | ✓ | ✓ | ✓ | ✓ |
+| Kullanıcı yönetimi, şifre sıfırlama | ✓ | | | |
 
 **Hata formatı:** Tüm hatalar \`{ statusCode, error, message, timestamp, path }\` biçimindedir.
 `;

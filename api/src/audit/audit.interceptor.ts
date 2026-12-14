@@ -9,7 +9,14 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** Denetim kaydına yazılmayacak gövde alanları (şifre ve token asla saklanmaz) */
-const SECRET_KEYS = new Set(['password', 'passwordHash', 'refreshToken', 'accessToken']);
+const SECRET_KEYS = new Set([
+  'password',
+  'passwordHash',
+  'currentPassword',
+  'newPassword',
+  'refreshToken',
+  'accessToken',
+]);
 
 /** Gövdeden gizli alanları (iç içe nesnelerde de) çıkarır */
 function sanitize(value: unknown): unknown {

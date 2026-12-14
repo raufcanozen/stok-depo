@@ -20,8 +20,8 @@ The backend is split into NestJS modules; each module has its own controller, se
 
 | Module | Responsibility |
 |--------|----------------|
-| `auth` | Register, login, token refresh, logout; guards and decorators |
-| `users` | User management (Admin only) |
+| `auth` | Register, login, token refresh, logout, password change; guards and decorators |
+| `users` | User management and password reset (Admin only) |
 | `categories`, `warehouses`, `suppliers` | Master data |
 | `products` | Products, SKU checks, filters |
 | `stock-movements` | Stock movements and the stock ledger |

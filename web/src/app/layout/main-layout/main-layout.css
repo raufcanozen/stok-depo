@@ -57,4 +57,9 @@
   .content {
     padding: 56px 16px 16px;
   }
+
+  /* Dar ekranda yalnızca ikon (üst çubuk sığsın) */
+  .wide-only {
+    display: none;
+  }
 }

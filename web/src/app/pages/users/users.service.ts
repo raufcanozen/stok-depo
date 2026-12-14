@@ -23,4 +23,9 @@ export class UsersService implements ListSource<ManagedUser, UserQuery> {
   update(id: number, input: UpdateUserInput): Observable<ManagedUser> {
     return this.http.patch<ManagedUser>(`${URL}/${id}`, input);
   }
+
+  /** Admin kullanıcıya yeni şifre belirler; kullanıcının açık oturumları kapanır */
+  resetPassword(id: number, newPassword: string): Observable<void> {
+    return this.http.post<void>(`${URL}/${id}/reset-password`, { newPassword });
+  }
 }

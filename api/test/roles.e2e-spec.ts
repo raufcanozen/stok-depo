@@ -24,11 +24,13 @@ const WORKERS = [ADMIN, WAREHOUSE_MANAGER, STAFF];
  */
 const MATRIX: { method: 'get' | 'post' | 'put' | 'patch' | 'delete'; path: string; roles: Role[] }[] = [
   { method: 'get', path: '/api/auth/me', roles: ALL },
+  { method: 'post', path: '/api/auth/change-password', roles: ALL },
 
   { method: 'get', path: '/api/users', roles: [ADMIN] },
   { method: 'get', path: '/api/users/999999', roles: [ADMIN] },
   { method: 'post', path: '/api/users', roles: [ADMIN] },
   { method: 'patch', path: '/api/users/999999', roles: [ADMIN] },
+  { method: 'post', path: '/api/users/999999/reset-password', roles: [ADMIN] },
 
   { method: 'get', path: '/api/categories', roles: ALL },
   { method: 'get', path: '/api/categories/999999', roles: ALL },

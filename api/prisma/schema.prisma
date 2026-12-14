@@ -1,5 +1,5 @@
 // Stok ve Depo Yönetim Sistemi - Veritabanı şeması
-// ER diyagramı: docs/diyagramlar/README.md
+// ER diyagramı: docs/02-database-design.md
 
 generator client {
   provider            = "prisma-client"

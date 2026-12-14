@@ -129,7 +129,7 @@ See [07-roadmap.md](docs/07-roadmap.md) for details and future work.
 
 - JWT authentication with refresh token rotation (reuse of a token revokes all sessions)
 - Role-based access control (all endpoints are protected by default)
-- Passwords hashed with bcrypt
+- Passwords hashed with bcrypt; users can change their password and Admins can reset it (all sessions are closed afterwards)
 - Rate limiting (general and for login attempts)
 - Input validation with DTOs; unknown fields are rejected
 - Parameterized queries via Prisma (SQL injection prevention)
