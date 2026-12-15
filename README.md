@@ -34,6 +34,7 @@ All project documentation is located in the `/docs` directory:
 
 | Document | Description |
 |----------|-------------|
+| [00-requirements.md](docs/00-requirements.md) | Functional and non-functional requirements, validation rules, scope |
 | [01-architecture.md](docs/01-architecture.md) | Architecture, layers and request flow |
 | [02-database-design.md](docs/02-database-design.md) | Database schema, relations and constraints |
 | [03-api-spec.md](docs/03-api-spec.md) | REST API endpoints, permissions and error format |
@@ -77,6 +78,18 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod down
 ```
 
 On Windows, run `./start.sh` in Git Bash or WSL. For manual setup, the development environment and troubleshooting, see [05-setup.md](docs/05-setup.md).
+
+Data is kept in a Docker volume. Running `./start.sh` again rebuilds and restarts the application without deleting data; `down` also keeps it. Only `down -v` deletes all data.
+
+### Development commands
+
+| Folder | Command | Description |
+|--------|---------|-------------|
+| `api/` | `npm run start:dev` | API in watch mode at `http://localhost:3000/api` |
+| `api/` | `npm test` / `npm run test:int` / `npm run test:e2e` | Unit, integration and end-to-end tests |
+| `api/` | `npx prisma migrate deploy` | Apply new migrations without touching existing data |
+| `web/` | `npm start` | UI at `http://localhost:4200` (proxies `/api` to the API) |
+| `web/` | `npm run build` | Production build |
 
 ### Test users
 
