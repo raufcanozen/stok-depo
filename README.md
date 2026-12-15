@@ -42,6 +42,7 @@ All project documentation is located in the `/docs` directory:
 | [05-setup.md](docs/05-setup.md) | Setup, environment variables, backups and troubleshooting |
 | [06-testing.md](docs/06-testing.md) | Testing strategy and how to run the tests |
 | [07-roadmap.md](docs/07-roadmap.md) | Development milestones and future work |
+| [08-performance.md](docs/08-performance.md) | Performance test data, load test and measured results |
 | [openapi.json](docs/openapi.json) | OpenAPI schema |
 | [api-dokumantasyonu.html](docs/api-dokumantasyonu.html) | HTML version of the API documentation |
 
