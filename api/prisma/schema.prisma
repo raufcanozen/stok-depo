@@ -132,6 +132,11 @@ model Product {
 
   @@index([categoryId])
   @@index([warehouseId])
+  // Varsayılan liste sıralaması (en yeni önce, eşitlikte id)
+  @@index([createdAt, id])
+  // Ad/SKU içinde arama (ILIKE '%...%'); pg_trgm eklentisi migration'da kurulur
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_name_trgm_idx")
+  @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_sku_trgm_idx")
   @@map("products")
 }
 
@@ -158,6 +163,8 @@ model StockMovement {
   @@index([userId])
   @@index([purchaseOrderId])
   @@index([createdAt])
+  // Türe ve tarih aralığına göre filtre (ör. son 14 günün çıkışları)
+  @@index([type, createdAt])
   @@map("stock_movements")
 }
 

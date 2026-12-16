@@ -75,6 +75,9 @@ Users are never deleted, only deactivated, so the "who did it" information in mo
 In addition to unique fields, there are indexes for frequently used filters:
 - `products(category_id)`, `products(warehouse_id)`
 - `stock_movements(product_id, created_at)`: for the movement history on the product page and the dashboard chart
+- `stock_movements(type, created_at)`: for filtering movements by type and date range
+- `products(created_at, id)`: for the default product list order (newest first)
+- `products(name)` and `products(sku)` as GIN trigram indexes (`pg_trgm`): for "contains" searches (`ILIKE '%...%'`), which a B-tree index cannot serve
 - `purchase_orders(status)`, `purchase_orders(supplier_id)`
 - `audit_logs(created_at)`, `audit_logs(entity, entity_id)`, `audit_logs(user_id)`
 
@@ -84,4 +87,5 @@ In addition to unique fields, there are indexes for frequently used filters:
 |-----------|----------|
 | `20261109075000_init` | Initial schema |
 | `20261112092711_supplier_zorunlu_alanlar` | Supplier email, phone and tax number made required |
-| `20261127070939_guvenlik_ve_denetim_kaydi` | CHECK constraints, audit log table, additional indexes |
+| `20261127084348_guvenlik_ve_denetim_kaydi` | CHECK constraints, audit log table, additional indexes |
+| `20261215120000_arama_ve_filtre_indeksleri` | `pg_trgm` extension, search and filter indexes (adds indexes only, data is unchanged) |

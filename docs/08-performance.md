@@ -46,6 +46,7 @@ The load test only sends read (GET) requests. Each scenario runs for 10 seconds 
 
 | Scenario | Request |
 |----------|---------|
+| Product list (first page) | `GET /api/products` (default order: newest first) |
 | Product search (name) | `GET /api/products?search=mouse` |
 | Product search (part of SKU) | `GET /api/products?search=01234` |
 | Low stock products | `GET /api/products?lowStock=true&sortBy=stock&order=asc` |
@@ -80,3 +81,49 @@ Measured in a Linux container with 4 CPU cores; API, database and load generator
 - Text searches are the slowest requests: "contains" searches (`ILIKE '%mouse%'`) cannot use the existing B-tree indexes, so PostgreSQL scans every product row.
 - Requests that filter on indexed columns (one product's history, pending orders) are 3–4 times faster than searches.
 - The `/auth/me` reference shows the fixed cost of a request (authentication, validation, logging): about 10 ms.
+
+### Step 1: Search and filter indexes
+
+Migration `20261215120000_arama_ve_filtre_indeksleri` adds only indexes; no table or row is changed:
+
+| Index | Serves |
+|-------|--------|
+| `pg_trgm` extension + GIN trigram index on `products.name` | Product search and movement search by product name |
+| GIN trigram index on `products.sku` | Search by part of a SKU |
+| `products(created_at, id)` | Default product list order (newest first, `id` as tie-breaker) |
+| `stock_movements(type, created_at)` | Movements of one type in a date range |
+
+A trigram index splits text into three-letter pieces, so PostgreSQL can find rows that *contain* a word without reading the whole table. B-tree indexes only help with "starts with" or exact matches.
+
+Both runs below were made on the same machine, one right after the other. The "Product list" scenario was added in this step, so the before column was measured again rather than copied from the baseline table.
+
+| Scenario | Before (req/s) | After (req/s) | Before p50 (ms) | After p50 (ms) |
+|---|--:|--:|--:|--:|
+| Product list (first page) | 327 | 437 | 29 | 21 |
+| Product search (name) | 116 | 412 | 84 | 23 |
+| Product search (part of SKU) | 114 | 413 | 86 | 23 |
+| Low stock products | 354 | 302 | 28 | 32 |
+| Products by price, page 50 | 380 | 272 | 25 | 36 |
+| Movement history of one product | 458 | 466 | 22 | 19 |
+| Stock-outs of the last 14 days | 292 | 496 | 34 | 20 |
+| Movement search (product name) | 91 | 123 | 107 | 78 |
+| Pending orders | 271 | 291 | 36 | 33 |
+| Order search (supplier name) | 144 | 135 | 66 | 72 |
+| Reference: `/auth/me` | 732 | 822 | 12 | 11 |
+
+Query times inside the database (`EXPLAIN ANALYZE`):
+
+| Query | Before | After |
+|-------|-------:|------:|
+| Product search `mouse` (list + count) | 19 ms + 19 ms, full table scan | 2.8 ms + 1.9 ms, index |
+| Product search `01234` (count) | 19 ms, full table scan | 0.1 ms, index |
+| Product list, first page | 4 ms, scan and sort 20,000 rows | 0.06 ms, reads 20 rows from the index |
+| Stock-outs of the last 14 days (count) | 9 ms | 0.6 ms, index only |
+| Movement search `klavye` (count) | 39 ms | 18 ms |
+
+**Observations**
+- Product searches are now about 3.5 times faster and as fast as an ordinary indexed list.
+- The query plans for "Low stock products" and "Products by price" did not change; their differences between runs are measurement noise (a repeated run gave 302 and 308 requests/s).
+- Movement search improved less: "klavye" matches 2,000 products and about 30,000 movements, and the total count has to visit all of them.
+- Order search (supplier name) did not change. The search combines the order number and the supplier name with OR across two tables, and the supplier table has only 200 rows; an index would not help here.
+- The new indexes take about 11 MB on the perf database (300,000 movements); on a real database they are much smaller.

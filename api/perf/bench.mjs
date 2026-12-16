@@ -17,6 +17,7 @@ const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString()
 
 /** Ölçülen senaryolar: arayüzün en sık yaptığı veya en ağır sorgular */
 const SCENARIOS = [
+  { name: 'Ürün listesi (ilk sayfa)', path: '/api/products' },
   { name: 'Ürün araması (ad)', path: '/api/products?search=mouse' },
   { name: 'Ürün araması (SKU parçası)', path: '/api/products?search=01234' },
   { name: 'Kritik stoktaki ürünler', path: '/api/products?lowStock=true&sortBy=stock&order=asc' },
