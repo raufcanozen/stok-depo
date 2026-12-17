@@ -40,6 +40,11 @@ const DB_CONNECTION_KINDS = new Set([
   'ConnectionClosed',
 ]);
 
+const POOL_TIMEOUT_MESSAGES = new Set([
+  'timeout exceeded when trying to connect',
+  'Connection terminated due to connection timeout',
+]);
+
 const DATABASE_UNAVAILABLE: ResolvedError = {
   statusCode: HttpStatus.SERVICE_UNAVAILABLE,
   error: 'Service Unavailable',
@@ -104,6 +109,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return DATABASE_UNAVAILABLE;
     }
 
+    if (exception instanceof Error && POOL_TIMEOUT_MESSAGES.has(exception.message)) {
+      return DATABASE_UNAVAILABLE;
+    }
+
     return {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       error: 'Internal Server Error',
@@ -130,12 +139,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
-    // Kayıt bulunamadı (update/delete edilecek kayıt yok)
+        // Sorgu DB_STATEMENT_TIMEOUT_MS süresini aştı ve PostgreSQL tarafından iptal edildi
+    if (cause?.originalCode === '57014') {
+      return {
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        error: 'Service Unavailable',
+        message: 'İşlem çok uzun sürdüğü için durduruldu. Lütfen biraz sonra tekrar deneyin.',
+      };
+    }
     if (e.code === 'P2025') {
       return { statusCode: HttpStatus.NOT_FOUND, error: 'Not Found', message: 'Kayıt bulunamadı' };
     }
 
-    // PostgreSQL hata kodlarına göre (Prisma 7 bunları driverAdapterError içinde verir)
+    
     switch (cause?.originalCode) {
       case '23505':
         return {
