@@ -141,7 +141,7 @@ Self-registration creates a `VIEWER` account; only an Admin can give a higher ro
 ### 4.1 Security
 - All endpoints require authentication unless explicitly marked public.
 - Permissions are enforced by the API; the UI only hides what the user cannot use.
-- Rate limiting: 300 requests per minute per IP; 10 login attempts per minute per IP and email.
+- Rate limiting: 300 requests per minute per IP; 10 login attempts per minute per IP and email. Counters are kept in Redis, so they survive an API restart.
 - Request bodies are limited to 100 KB; unknown fields are rejected.
 - Secrets exist only on the server; there are no API keys in the frontend.
 
@@ -157,6 +157,8 @@ See [04-security.md](04-security.md).
 - The application refuses to start with missing or invalid configuration and says why.
 - The database can be backed up and restored with a script; the last 7 backups are kept.
 - If the database is unreachable, the API answers with 503 and recovers when it is back.
+- Category, warehouse and supplier lists are cached in Redis. A change made through the application is visible immediately; the application also works without Redis.
+- Database connections are shared through a pool of limited size. A request that cannot get a connection, or a query that runs too long, is stopped with 503 instead of waiting forever.
 
 ### 4.4 Usability
 - Turkish user interface with Turkish error messages.

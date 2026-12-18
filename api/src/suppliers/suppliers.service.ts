@@ -3,6 +3,7 @@ import type { Paginated } from '../common/dto/paginated-response.dto.js';
 import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CacheService } from '../redis/cache.service.js';
 import { CreateSupplierDto } from './dto/create-supplier.dto.js';
 import { SupplierQueryDto } from './dto/supplier-query.dto.js';
 import { SupplierResponseDto } from './dto/supplier-response.dto.js';
@@ -14,9 +15,17 @@ type SupplierWithCount = Prisma.SupplierGetPayload<{ include: typeof withOrderCo
 
 @Injectable()
 export class SuppliersService {
-  constructor(private readonly prisma: PrismaService) {}
+    constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
-  async findAll(query: SupplierQueryDto): Promise<Paginated<SupplierResponseDto>> {
+    /** Liste seyrek değişir ve sık okunur (ör. form seçim kutuları): önbellekten verilir */
+  findAll(query: SupplierQueryDto): Promise<Paginated<SupplierResponseDto>> {
+    return this.cache.getOrLoad('categories', query, () => this.loadAll(query));
+  }
+
+  private async loadAll(query: SupplierQueryDto): Promise<Paginated<SupplierResponseDto>> {
     const where: Prisma.SupplierWhereInput = query.search
       ? {
           OR: [

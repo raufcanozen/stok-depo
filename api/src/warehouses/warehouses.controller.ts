@@ -32,6 +32,7 @@ import { UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
 import { WarehouseQueryDto } from './dto/warehouse-query.dto.js';
 import { WarehouseResponseDto } from './dto/warehouse-response.dto.js';
 import { WarehousesService } from './warehouses.service.js';
+import { InvalidatesCache } from '../redis/invalidates-cache.decorator.js';
 
 @ApiTags('Warehouses')
 @ApiBearerAuth()
@@ -40,6 +41,7 @@ import { WarehousesService } from './warehouses.service.js';
 export class WarehousesController {
   constructor(private readonly warehousesService: WarehousesService) {}
 
+  @InvalidatesCache('warehouses')
   @Post()
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Depo oluşturma (Admin, Warehouse Manager)' })
@@ -65,6 +67,7 @@ export class WarehousesController {
     return this.warehousesService.findOne(id);
   }
 
+  @InvalidatesCache('warehouses')
   @Put(':id')
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Depo güncelleme (Admin, Warehouse Manager)' })
@@ -79,6 +82,7 @@ export class WarehousesController {
     return this.warehousesService.update(id, dto);
   }
 
+  @InvalidatesCache('warehouses')
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)

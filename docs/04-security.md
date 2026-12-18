@@ -41,6 +41,8 @@
 | General | 300 requests per minute (`THROTTLE_LIMIT`) | Per IP, all endpoints |
 | Login attempts | 10 attempts per minute | Per IP + email; register, login and token refresh |
 
+Counters are kept in Redis when `REDIS_URL` is set (always in the Docker setup). Restarting the API therefore does not reset them, so the login limit cannot be bypassed by forcing a restart, and several API instances would share one counter. If Redis is unreachable, the API logs a warning and counts in memory until Redis is back; requests are never rejected because Redis is down.
+
 In the Docker setup, requests arrive through nginx. With `TRUST_PROXY=1`, the API sees the real client IP. nginx ignores any `X-Forwarded-For` header sent by the client and writes its own value, so the limit cannot be bypassed by spoofing that header.
 
 ## Input validation
@@ -72,7 +74,6 @@ In the Docker setup, requests arrive through nginx. With `TRUST_PROXY=1`, the AP
 ## Known limitations
 
 - Session data is stored in the browser's `localStorage`. This is weaker against XSS than an httpOnly cookie. Switching to cookies would change the API's authentication contract, so it has not been done.
-- Rate limit counters are kept in memory. If several API instances run, each counts separately.
 - The application runs over plain HTTP. If exposed to the internet, it must be put behind a server that provides HTTPS.
 - After a password change or reset, an access token that was already issued stays valid until it expires (at most 15 minutes); only new tokens are blocked.
 - There is no self-service "forgot password" by email; an Admin resets the password instead.

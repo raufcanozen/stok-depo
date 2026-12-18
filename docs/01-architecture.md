@@ -8,11 +8,13 @@ flowchart LR
     N -->|static files| B
     N -->|/api| A[NestJS API<br/>api container]
     A -->|Prisma| D[(PostgreSQL 17<br/>db container)]
+    A -->|cache, rate limit counters| R[(Redis 7<br/>redis container)]
 ```
 
 - The browser only talks to nginx. nginx serves the compiled Angular files and forwards requests starting with `/api` to the API. Since everything is served from the same origin, no CORS is needed.
 - The API and the database do not expose any ports to the outside.
 - In the Docker setup, a one-off `migrate` service applies the migrations before the API starts.
+- Redis holds only temporary data: rate limit counters and cached lists. It does not write to disk; all business data is in PostgreSQL. Redis is optional: without `REDIS_URL`, or while Redis is down, the API keeps the counters in its own memory, reads lists directly from the database and keeps working.
 
 ## Backend (api/)
 
@@ -28,6 +30,7 @@ The backend is split into NestJS modules; each module has its own controller, se
 | `purchase-orders` | Orders and status transition rules |
 | `audit` | Audit log |
 | `common` | Exception filter, pagination, rate limiting, shared validators |
+| `redis` | Optional Redis connection, rate limit counter store, list cache and its invalidation |
 | `config` | Environment variable validation |
 | `prisma` | Database connection |
 

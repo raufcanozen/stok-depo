@@ -15,6 +15,7 @@ The project was developed following a 32-day plan.
 | **M7 - Frontend** | Main layout and role-based menu; pages for categories, warehouses, suppliers, products, product detail, stock movements, orders and users | Done |
 | **M8 - Dashboard and improvements** | Summary figures, critical stock, stock value, 14-day chart, CSV export, URL-synced lists, SOLID refactoring | Done |
 | **M9 - Deployment and documentation** | API and web Docker images, nginx, one-command setup, backup script, end-to-end check, documentation | Done |
+| **M10 - Performance** | Performance test data and load test, search and filter indexes, connection pool settings, Redis for rate limit counters and list caching | Done |
 
 ## Future work
 
@@ -29,5 +30,4 @@ The project was developed following a 32-day plan.
 | Audit log screen | Search and filter page for `audit_logs` |
 | Reports | Periodic stock, order and supplier reports; PDF/Excel export |
 | httpOnly cookie sessions | Storing tokens in cookies instead of `localStorage` |
-| Scalable rate limiting | Keeping counters in Redis (for multiple API instances) |
 | HTTPS | TLS certificate for nginx (e.g. Let's Encrypt) |

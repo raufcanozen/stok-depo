@@ -25,6 +25,7 @@ import {
 } from './dto/purchase-order-response.dto.js';
 import { UpdatePurchaseOrderStatusDto } from './dto/update-purchase-order-status.dto.js';
 import { PurchaseOrdersService } from './purchase-orders.service.js';
+import { InvalidatesCache } from '../redis/invalidates-cache.decorator.js';
 
 @ApiTags('Purchase Orders')
 @ApiBearerAuth()
@@ -33,6 +34,7 @@ import { PurchaseOrdersService } from './purchase-orders.service.js';
 export class PurchaseOrdersController {
   constructor(private readonly purchaseOrdersService: PurchaseOrdersService) {}
 
+  @InvalidatesCache('suppliers')
   @Post()
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Satın alma siparişi oluşturma (Admin, Warehouse Manager)' })

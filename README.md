@@ -22,6 +22,7 @@ The system provides:
 | Backend API | Node.js 22 + NestJS 12 + TypeScript (ESM) |
 | Frontend | Angular 22 + NG-ZORRO 22 + TypeScript |
 | Database | PostgreSQL 17 |
+| Cache and rate limit store | Redis 7 (optional; temporary data only) |
 | ORM | Prisma 7 |
 | Auth | JWT (access token) + single-use refresh token |
 | API documentation | Swagger (OpenAPI) |
@@ -94,7 +95,7 @@ Data is kept in a Docker volume. Running `./start.sh` again rebuilds and restart
 
 ### Test users
 
-These users are created by the seed script (`api/prisma/seed.ts`).
+These users are created by the seed script (`api/prisma/seed.ts`). On an empty database it also adds sample stock movements for the last two weeks so the dashboard chart has data; it never changes existing records.
 
 | Email | Role |
 |-------|------|

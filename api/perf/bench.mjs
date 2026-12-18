@@ -27,6 +27,9 @@ const SCENARIOS = [
   { name: 'Hareket araması (ürün adı)', path: '/api/stock-movements?search=klavye' },
   { name: 'Bekleyen siparişler', path: '/api/purchase-orders?status=PENDING' },
   { name: 'Sipariş araması (tedarikçi adı)', path: '/api/purchase-orders?search=Tedarikçi 15' },
+  { name: 'Kategori listesi (ürün sayılarıyla)', path: '/api/categories?limit=100' },
+  { name: 'Depo listesi (ürün sayılarıyla)', path: '/api/warehouses?limit=100' },
+  { name: 'Tedarikçi listesi (sipariş sayılarıyla)', path: '/api/suppliers?limit=100' },
   { name: 'Karşılaştırma: /auth/me', path: '/api/auth/me' },
 ];
 

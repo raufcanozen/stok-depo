@@ -3,20 +3,27 @@ import type { Paginated } from '../common/dto/paginated-response.dto.js';
 import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CacheService } from '../redis/cache.service.js';
 import { CategoryQueryDto } from './dto/category-query.dto.js';
 import { CategoryResponseDto } from './dto/category-response.dto.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 
-/** Her sorguda ürün sayısını da getir */
 const withProductCount = { _count: { select: { products: true } } } satisfies Prisma.CategoryInclude;
 type CategoryWithCount = Prisma.CategoryGetPayload<{ include: typeof withProductCount }>;
 
 @Injectable()
 export class CategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+    constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
-  async findAll(query: CategoryQueryDto): Promise<Paginated<CategoryResponseDto>> {
+  findAll(query: CategoryQueryDto): Promise<Paginated<CategoryResponseDto>> {
+    return this.cache.getOrLoad('categories', query, () => this.loadAll(query));
+  }
+
+  private async loadAll(query: CategoryQueryDto): Promise<Paginated<CategoryResponseDto>> {
     const where: Prisma.CategoryWhereInput = query.search
       ? {
           OR: [

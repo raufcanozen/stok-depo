@@ -35,6 +35,7 @@ import { ProductQueryDto } from './dto/product-query.dto.js';
 import { ProductResponseDto } from './dto/product-response.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import { ProductsService } from './products.service.js';
+import { InvalidatesCache } from '../redis/invalidates-cache.decorator.js';
 
 @ApiTags('Products')
 @ApiBearerAuth()
@@ -43,6 +44,7 @@ import { ProductsService } from './products.service.js';
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
+  @InvalidatesCache('categories', 'warehouses') 
   @Post()
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Ürün oluşturma (Admin, Warehouse Manager)' })
@@ -72,6 +74,7 @@ export class ProductsController {
     return this.productsService.findOne(id);
   }
 
+  @InvalidatesCache('categories', 'warehouses') 
   @Put(':id')
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Ürün güncelleme (Admin, Warehouse Manager). Stok buradan değişmez.' })
@@ -87,6 +90,7 @@ export class ProductsController {
     return this.productsService.update(id, dto);
   }
 
+  @InvalidatesCache('categories', 'warehouses')  
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)

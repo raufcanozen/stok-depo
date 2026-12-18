@@ -32,6 +32,7 @@ import { SupplierQueryDto } from './dto/supplier-query.dto.js';
 import { SupplierResponseDto } from './dto/supplier-response.dto.js';
 import { UpdateSupplierDto } from './dto/update-supplier.dto.js';
 import { SuppliersService } from './suppliers.service.js';
+import { InvalidatesCache } from '../redis/invalidates-cache.decorator.js';
 
 @ApiTags('Suppliers')
 @ApiBearerAuth()
@@ -40,6 +41,7 @@ import { SuppliersService } from './suppliers.service.js';
 export class SuppliersController {
   constructor(private readonly suppliersService: SuppliersService) {}
 
+  @InvalidatesCache('suppliers')
   @Post()
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Tedarikçi oluşturma (Admin, Warehouse Manager)' })
@@ -65,6 +67,7 @@ export class SuppliersController {
     return this.suppliersService.findOne(id);
   }
 
+  @InvalidatesCache('suppliers')
   @Put(':id')
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Tedarikçi güncelleme (Admin, Warehouse Manager)' })
@@ -79,6 +82,7 @@ export class SuppliersController {
     return this.suppliersService.update(id, dto);
   }
 
+  @InvalidatesCache('suppliers')
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)

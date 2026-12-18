@@ -81,13 +81,14 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod down -v
 | Service | Image | Purpose |
 |---------|-------|---------|
 | `db` | `postgres:17-alpine` | Database; data is stored in the `pgdata` volume |
+| `redis` | `redis:7-alpine` | Rate limit counters and list cache; temporary data only, nothing is written to disk |
 | `migrate` | API build stage | Applies migrations and exits |
 | `api` | `api/Dockerfile` | NestJS API; runtime packages only, non-root user |
 | `web` | `web/Dockerfile` | nginx: Angular files, gzip, caching, `/api` proxy |
 
 ## 2. Development environment
 
-**Database** (`localhost:5433`), from the project root:
+**Database** (`localhost:5433`) and **Redis** (`localhost:6380`), from the project root:
 
 ```bash
 docker compose up -d
@@ -140,6 +141,10 @@ The UI runs at `http://localhost:4200`. `/api` requests are forwarded to the API
 | `JWT_ACCESS_EXPIRES_IN` | | `15m` | Access token lifetime (`15m`, `1h`, ...) |
 | `JWT_REFRESH_EXPIRES_DAYS` | | `7` | Refresh token lifetime (days) |
 | `THROTTLE_LIMIT` | | `300` | Max requests per IP per minute |
+| `REDIS_URL` | | — | Redis for rate limit counters and the list cache (`redis://localhost:6380` in development, set automatically in Docker). Without it, counters are kept in memory and lists are not cached |
+| `DB_POOL_MAX` | | `10` | Maximum number of database connections the API keeps open |
+| `DB_POOL_TIMEOUT_MS` | | `10000` | How long a request waits for a free connection before it gets 503 |
+| `DB_STATEMENT_TIMEOUT_MS` | | `30000` | Longest time a single SQL query may run; longer queries are cancelled (503) |
 | `TRUST_PROXY` | | — | Number of proxies in front of the API (`1` in Docker) |
 | `PORT` | | `3000` | API port |
 

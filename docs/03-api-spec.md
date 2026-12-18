@@ -159,7 +159,7 @@ All errors share the same format. Messages are in Turkish:
 | 409 | Unique field conflict (e.g. duplicate SKU), deleting data that has related records, insufficient stock, invalid order status transition |
 | 413 | Request body larger than 100 KB |
 | 429 | Rate limit exceeded |
-| 503 | Database unreachable |
+| 503 | Database unreachable, no free database connection in time, or a query took too long |
 
 For validation errors, `message` may be an array (one message per field).
 

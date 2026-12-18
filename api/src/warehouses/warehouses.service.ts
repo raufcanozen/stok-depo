@@ -3,20 +3,28 @@ import type { Paginated } from '../common/dto/paginated-response.dto.js';
 import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CacheService } from '../redis/cache.service.js';
 import { CreateWarehouseDto } from './dto/create-warehouse.dto.js';
 import { UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
 import { WarehouseQueryDto } from './dto/warehouse-query.dto.js';
 import { WarehouseResponseDto } from './dto/warehouse-response.dto.js';
 
-/** Her sorguda ürün sayısını da getir */
 const withProductCount = { _count: { select: { products: true } } } satisfies Prisma.WarehouseInclude;
 type WarehouseWithCount = Prisma.WarehouseGetPayload<{ include: typeof withProductCount }>;
 
 @Injectable()
 export class WarehousesService {
-  constructor(private readonly prisma: PrismaService) {}
+    constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
-  async findAll(query: WarehouseQueryDto): Promise<Paginated<WarehouseResponseDto>> {
+    /** Liste seyrek değişir ve sık okunur (ör. form seçim kutuları): önbellekten verilir */
+  findAll(query: WarehouseQueryDto): Promise<Paginated<WarehouseResponseDto>> {
+    return this.cache.getOrLoad('categories', query, () => this.loadAll(query));
+  }
+
+  private async loadAll(query: WarehouseQueryDto): Promise<Paginated<WarehouseResponseDto>> {
     const where: Prisma.WarehouseWhereInput = query.search
       ? {
           OR: [

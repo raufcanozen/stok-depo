@@ -32,6 +32,7 @@ import { CategoryQueryDto } from './dto/category-query.dto.js';
 import { CategoryResponseDto } from './dto/category-response.dto.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
+import { InvalidatesCache } from '../redis/invalidates-cache.decorator.js';   // ← YENİ
 
 @ApiTags('Categories')
 @ApiBearerAuth()
@@ -40,6 +41,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto.js';
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
+  @InvalidatesCache('categories')
   @Post()
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Kategori oluşturma (Admin, Warehouse Manager)' })
@@ -65,6 +67,7 @@ export class CategoriesController {
     return this.categoriesService.findOne(id);
   }
 
+  @InvalidatesCache('categories')
   @Put(':id')
   @Roles(Role.ADMIN, Role.WAREHOUSE_MANAGER)
   @ApiOperation({ summary: 'Kategori güncelleme (Admin, Warehouse Manager)' })
@@ -78,7 +81,8 @@ export class CategoriesController {
   ): Promise<CategoryResponseDto> {
     return this.categoriesService.update(id, dto);
   }
-
+ 
+  @InvalidatesCache('categories')
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
