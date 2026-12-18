@@ -16,6 +16,9 @@ import { StockMovementsModule } from './stock-movements/stock-movements.module.j
 import { PurchaseOrdersModule } from './purchase-orders/purchase-orders.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { validateEnv } from './config/env.validation.js';
+import { RedisModule } from './redis/redis.module.js';
+import { RedisService } from './redis/redis.service.js';
+import { RedisThrottlerStorage } from './redis/redis-throttler.storage.js';
 
 @Module({
   imports: [
@@ -26,9 +29,12 @@ import { validateEnv } from './config/env.validation.js';
     }),
     
        
+        RedisModule,
     ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
+      inject: [ConfigService, RedisService],
+      useFactory: (config: ConfigService, redis: RedisService) => ({
+        // REDIS_URL varsa sayaçlar Redis'te, yoksa bellekte (varsayılan) tutulur
+        storage: redis.client ? new RedisThrottlerStorage(redis.client) : undefined,
         throttlers: [
           { name: 'default', ttl: 60_000, limit: Number(config.get('THROTTLE_LIMIT', 300)) },
           { name: 'auth', ttl: 60_000, limit: 10 },

@@ -17,6 +17,11 @@ export function validateEnv(config: Record<string, unknown>): Record<string, unk
     errors.push("JWT_ACCESS_EXPIRES_IN '15m', '1h' gibi bir süre olmalı");
   }
 
+  const redisUrl = text('REDIS_URL');
+  if (redisUrl && !/^rediss?:\/\//.test(redisUrl)) {
+    errors.push('REDIS_URL redis:// ile başlamalı');
+  }
+
   for (const key of [
     'JWT_REFRESH_EXPIRES_DAYS',
     'PORT',
