@@ -21,7 +21,7 @@ export class WarehousesService {
 
     /** Liste seyrek değişir ve sık okunur (ör. form seçim kutuları): önbellekten verilir */
   findAll(query: WarehouseQueryDto): Promise<Paginated<WarehouseResponseDto>> {
-    return this.cache.getOrLoad('categories', query, () => this.loadAll(query));
+    return this.cache.getOrLoad('warehouses', query, () => this.loadAll(query));
   }
 
   private async loadAll(query: WarehouseQueryDto): Promise<Paginated<WarehouseResponseDto>> {

@@ -22,7 +22,7 @@ export class SuppliersService {
 
     /** Liste seyrek değişir ve sık okunur (ör. form seçim kutuları): önbellekten verilir */
   findAll(query: SupplierQueryDto): Promise<Paginated<SupplierResponseDto>> {
-    return this.cache.getOrLoad('categories', query, () => this.loadAll(query));
+    return this.cache.getOrLoad('suppliers', query, () => this.loadAll(query));
   }
 
   private async loadAll(query: SupplierQueryDto): Promise<Paginated<SupplierResponseDto>> {
