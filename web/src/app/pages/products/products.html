@@ -55,7 +55,7 @@
   [nzPageIndex]="list.query().page"
   [nzPageSize]="list.query().limit"
   nzShowSizeChanger
-  [nzScroll]="{ x: '960px' }"
+  [nzScroll]="{ x: '1040px' }"
   (nzPageIndexChange)="list.onPageChange($event)"
   (nzPageSizeChange)="list.onPageSizeChange($event)"
 >
@@ -107,6 +107,9 @@
         <td class="sku">{{ product.sku }}</td>
         <td class="name">
           <a [routerLink]="['/products', product.id]">{{ product.name }}</a>
+                    <div class="mobile-only muted small">
+            Stok: <span [class.low]="isLowStock(product)">{{ product.stock | number }}</span>
+          </div>
         </td>
         <td class="muted">{{ product.category.name }}</td>
         <td class="muted">{{ product.warehouse.name }}</td>

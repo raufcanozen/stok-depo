@@ -1,14 +1,31 @@
 <nz-layout class="shell">
-  <!-- Geniş ekranda sabit; dar ekranda (lg altı) gizlenir ve butonla açılır -->
+  <!-- Geniş ekranda (lg ve üstü) sabit yan menü; dar ekranda gizlenir, yerine çekmece açılır -->
   <nz-sider
     class="sider"
     nzTheme="light"
-    nzCollapsible
-    [(nzCollapsed)]="collapsed"
     nzBreakpoint="lg"
     [nzCollapsedWidth]="0"
+    [nzTrigger]="null"
     [nzWidth]="220"
   >
+    <ng-container *ngTemplateOutlet="navigation" />
+  </nz-sider>
+
+  <!-- Dar ekranda menü: sayfanın üstüne açılır, bir sayfa seçilince kapanır -->
+  <nz-drawer
+    [nzVisible]="menuOpen()"
+    nzPlacement="left"
+    [nzWidth]="260"
+    [nzClosable]="false"
+    [nzBodyStyle]="{ padding: '0' }"
+    (nzOnClose)="menuOpen.set(false)"
+  >
+    <ng-container *nzDrawerContent>
+      <ng-container *ngTemplateOutlet="navigation" />
+    </ng-container>
+  </nz-drawer>
+
+  <ng-template #navigation>
     <a class="brand" routerLink="/">Stok ve Depo</a>
     <ul nz-menu nzMode="inline">
       @for (item of menu(); track item.link) {
@@ -18,10 +35,18 @@
         </li>
       }
     </ul>
-  </nz-sider>
+  </ng-template>
 
   <nz-layout>
     <nz-header class="header">
+      <!-- Yalnızca dar ekranda: menü butonu ve uygulama adı -->
+      <div class="mobile-bar">
+        <button nz-button nzType="text" aria-label="Menüyü aç" (click)="menuOpen.set(true)">
+          <nz-icon nzType="menu" />
+        </button>
+        <a class="mobile-brand" routerLink="/">Stok ve Depo</a>
+      </div>
+
       @if (auth.user(); as user) {
         <div class="user">
           <span class="name">{{ user.name }}</span>
@@ -36,9 +61,9 @@
           <nz-icon nzType="lock" />
           <span class="wide-only">Şifre değiştir</span>
         </button>
-        <button nz-button nzType="text" (click)="auth.logout()">
+        <button nz-button nzType="text" aria-label="Çıkış yap" (click)="auth.logout()">
           <nz-icon nzType="logout" />
-          Çıkış yap
+          <span class="wide-only">Çıkış yap</span>
         </button>
       }
     </nz-header>

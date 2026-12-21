@@ -1,8 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
+import { NzDrawerModule } from 'ng-zorro-antd/drawer';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
@@ -34,11 +36,13 @@ const MENU: MenuItem[] = [
 /** Giriş yapıldıktan sonraki tüm sayfaların çerçevesi: yan menü + üst bar + içerik */
 @Component({
   selector: 'app-main-layout',
-  imports: [
+    imports: [
+    NgTemplateOutlet,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
     NzButtonModule,
+    NzDrawerModule,
     NzIconModule,
     NzLayoutModule,
     NzMenuModule,
@@ -56,21 +60,17 @@ export class MainLayout {
     MENU.filter((item) => !item.permission || this.auth.can(item.permission)),
   );
 
-  /** Yan menü kapalı mı? Geniş ekranda NG-ZORRO açık tutar, dar ekranda kapatır. */
-  protected readonly collapsed = signal(false);
+    
+  protected readonly menuOpen = signal(false);
 
   /** "Şifre değiştir" penceresi açık mı? */
   protected readonly changingPassword = signal(false);
 
-  constructor() {
-    // Dar ekranda bir sayfaya geçilince menü kendiliğinden kapanır (içeriği örtmesin)
+    constructor() {
     inject(Router)
       .events.pipe(
         filter((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => {
-        if (window.matchMedia('(max-width: 991.98px)').matches) this.collapsed.set(true);
-      });
-  }
-}
+      .subscribe(() => this.menuOpen.set(false));
+  }}

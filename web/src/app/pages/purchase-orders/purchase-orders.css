@@ -20,6 +20,7 @@
 
 .order-no {
   font-weight: 600;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -92,6 +93,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.item-label {
+  display: none;
+}
+
+
 @media (max-width: 576px) {
   .search,
   .filter,
@@ -118,7 +124,17 @@
     grid-column: 1 / -1;
   }
 
+  .item > button {
+    margin-top: 20px;
+  }
+
   .line-total {
     display: none;
+  }
+
+  .item-label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
   }
 }

@@ -1,12 +1,4 @@
-/**
- * Önemli liste sorgularını yük altında ölçer: npm run perf:bench
- *
- * Çalışan bir API'ye (varsayılan http://localhost:3000) istek gönderir; veriyi değiştirmez,
- * yalnızca okuma (GET) yapar. API perf veritabanıyla başlatılmalıdır: npm run perf:api
- * Sonuçları Markdown tablosu olarak yazar; docs/08-performance.md'ye yapıştırılabilir.
- *
- * Seçenekler (ortam değişkeni): BENCH_URL, BENCH_SECONDS (varsayılan 10), BENCH_CONNECTIONS (varsayılan 10)
- */
+
 import autocannon from 'autocannon';
 
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000';

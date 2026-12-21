@@ -47,15 +47,40 @@
   padding: 24px;
 }
 
-@media (max-width: 991px) {
-  .content {
-    padding-top: 56px;
+/* Menü butonu ve uygulama adı: yalnızca dar ekranda (yan menü gizliyken) */
+.mobile-bar {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.mobile-brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media (max-width: 991.98px) {
+  .mobile-bar {
+    display: flex;
   }
 }
 
 @media (max-width: 576px) {
+  .header {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
   .content {
-    padding: 56px 16px 16px;
+    padding: 16px;
+  }
+
+  /* Dar ekranda kullanıcının yalnızca adı görünür */
+  .role {
+    display: none;
   }
 
   /* Dar ekranda yalnızca ikon (üst çubuk sığsın) */

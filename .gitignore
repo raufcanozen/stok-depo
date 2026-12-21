@@ -11,7 +11,7 @@ coverage/
 api/src/generated/
 .env.prod
 backups/
-# Yapay zekâ asistanı dosyaları (yalnızca yerelde kalır)
+
 .claude/
 .agents/
 CLAUDE.md
