@@ -68,8 +68,13 @@ services:
   web:
     build: ./web
     restart: unless-stopped
+    environment:
+      HTTPS_PORT: ${WEB_HTTPS_PORT:-8443}
     ports:
       - "${WEB_PORT:-8080}:80"
+      - "${WEB_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     depends_on:
       api:
         condition: service_healthy

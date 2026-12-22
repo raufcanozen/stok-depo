@@ -11,6 +11,7 @@ coverage/
 api/src/generated/
 .env.prod
 backups/
+certs/
 
 .claude/
 .agents/

@@ -1,7 +1,3 @@
-#!/usr/bin/env bash
-# Uygulamanın tamamını (veritabanı + API + web) Docker'da tek komutla başlatır.
-# Kullanım (proje kök dizininde): ./start.sh
-# Gereken tek şey Docker (Compose eklentisiyle). Node.js veya PostgreSQL kurmak gerekmez.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,24 +14,24 @@ fi
 first_run=false
 if [ ! -f .env.prod ]; then
   secret() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
-  printf 'POSTGRES_PASSWORD=%s\nJWT_ACCESS_SECRET=%s\nWEB_PORT=%s\n' \
-    "$(secret)" "$(secret)" "${WEB_PORT:-8080}" > .env.prod
+  printf 'POSTGRES_PASSWORD=%s\nJWT_ACCESS_SECRET=%s\nWEB_PORT=%s\nWEB_HTTPS_PORT=%s\n' \
+    "$(secret)" "$(secret)" "${WEB_PORT:-8080}" "${WEB_HTTPS_PORT:-8443}" > .env.prod
   echo ".env.prod oluşturuldu (rastgele şifrelerle)."
   first_run=true
 fi
 
+./scripts/generate-cert.sh
+
 compose=(docker compose -f docker-compose.prod.yml --env-file .env.prod)
 
-# İmajları derle, başlat ve API sağlıklı olana kadar bekle
 "${compose[@]}" up -d --build --wait
 
-# İlk kurulumda örnek verileri ve test kullanıcılarını yükle
 if [ "$first_run" = true ]; then
   "${compose[@]}" run --rm migrate npx prisma db seed
 fi
 
-port=$(grep '^WEB_PORT=' .env.prod | cut -d= -f2)
+https_port=$(grep '^WEB_HTTPS_PORT=' .env.prod | cut -d= -f2 || true)
 echo
-echo "Uygulama hazır:  http://localhost:${port:-8080}"
-echo "Swagger:         http://localhost:${port:-8080}/api/docs"
+echo "Uygulama hazır:  https://localhost:${https_port:-8443}"
+echo "Swagger:         https://localhost:${https_port:-8443}/api/docs"
 echo "Durdurmak için:  docker compose -f docker-compose.prod.yml --env-file .env.prod down"
