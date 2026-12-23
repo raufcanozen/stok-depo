@@ -50,14 +50,17 @@ The following were verified in the browser:
 - [x] Stock in from the product page; stock and movement table update immediately
 - [x] Session is kept after a page reload
 - [x] No horizontal scrolling at phone width
+- [x] The bell in the header shows how many products are at or below critical stock; the count updates right after a stock movement and the list opens the product
 
 **Business flows**
 - [x] Creating a product records the initial stock as a movement
+- [x] Products are imported from a CSV file: rows are checked before sending, each valid row is created with the existing endpoint, errors (e.g. an existing SKU) are shown per row and can be downloaded
 - [x] Duplicate SKU returns 409, negative price returns 400
 - [x] Taking out more than the available stock is rejected
 - [x] Order: create → approve → receive; stock increases on receipt
 - [x] Statuses cannot be skipped; a received order cannot be cancelled
 - [x] A category with products cannot be deleted
+- [x] Deleting a product or supplier with history archives it: it leaves the lists, its movements and orders keep its name, and its SKU or tax number can be reused; one in an open order cannot be deleted
 
 **Session and security**
 - [x] Reusing a refresh token revokes all sessions

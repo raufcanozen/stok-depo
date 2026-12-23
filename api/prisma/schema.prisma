@@ -6,6 +6,7 @@ generator client {
   output              = "../src/generated/prisma"
   moduleFormat        = "esm"
   importFileExtension = "js"
+  previewFeatures     = ["partialIndexes"]
 }
 
 datasource db {
@@ -69,7 +70,6 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-
 model Category {
   id          Int      @id @default(autoincrement())
   name        String   @unique @db.VarChar(100)
@@ -96,40 +96,44 @@ model Warehouse {
 }
 
 model Supplier {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(150)
-  email     String  @db.VarChar(255)
-  phone     String  @db.VarChar(30)
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(150)
+  email     String    @db.VarChar(255)
+  phone     String    @db.VarChar(30)
   address   String?
-  taxNumber String  @unique @map("tax_number") @db.VarChar(20)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  taxNumber String    @map("tax_number") @db.VarChar(20)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
 
   purchaseOrders PurchaseOrder[]
 
+  @@unique([taxNumber], where: raw("deleted_at IS NULL"), map: "suppliers_tax_number_key")
   @@map("suppliers")
 }
 
 // PRODUCT
 
 model Product {
-  id            Int      @id @default(autoincrement())
-  name          String   @db.VarChar(150)
-  sku           String   @unique @db.VarChar(50)
+  id            Int       @id @default(autoincrement())
+  name          String    @db.VarChar(150)
+  sku           String    @db.VarChar(50)
   description   String?
-  categoryId    Int      @map("category_id")
-  warehouseId   Int      @map("warehouse_id")
-  stock         Int      @default(0)
-  criticalStock Int      @default(0) @map("critical_stock")
-  price         Decimal  @db.Decimal(10, 2)
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  categoryId    Int       @map("category_id")
+  warehouseId   Int       @map("warehouse_id")
+  stock         Int       @default(0)
+  criticalStock Int       @default(0) @map("critical_stock")
+  price         Decimal   @db.Decimal(10, 2)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  deletedAt     DateTime? @map("deleted_at")
 
   category           Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   warehouse          Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   stockMovements     StockMovement[]
   purchaseOrderItems PurchaseOrderItem[]
 
+  @@unique([sku], where: raw("deleted_at IS NULL"), map: "products_sku_key")
   @@index([categoryId])
   @@index([warehouseId])
   // Varsayılan liste sıralaması (en yeni önce, eşitlikte id)
@@ -159,7 +163,7 @@ model StockMovement {
   user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
 
-  @@index([productId,createdAt])
+  @@index([productId, createdAt])
   @@index([userId])
   @@index([purchaseOrderId])
   @@index([createdAt])
@@ -167,8 +171,6 @@ model StockMovement {
   @@index([type, createdAt])
   @@map("stock_movements")
 }
-
-
 
 model PurchaseOrder {
   id           Int                 @id @default(autoincrement())
@@ -210,23 +212,22 @@ model PurchaseOrderItem {
   @@map("purchase_order_items")
 }
 
-
 model AuditLog {
-  id         Int      @id @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  userId     Int?     @map("user_id")
+  userId Int? @map("user_id")
 
-  requestId  String   @map("request_id") @db.VarChar(36)
-  method     String   @db.VarChar(10)
-  path       String   @db.VarChar(255)
-  
-  entity     String   @db.VarChar(50)
-  entityId   Int?     @map("entity_id")
-  statusCode Int      @map("status_code")
+  requestId String @map("request_id") @db.VarChar(36)
+  method    String @db.VarChar(10)
+  path      String @db.VarChar(255)
 
-  body       Json?
-  ip         String?  @db.VarChar(64)
-  createdAt  DateTime @default(now()) @map("created_at")
+  entity     String @db.VarChar(50)
+  entityId   Int?   @map("entity_id")
+  statusCode Int    @map("status_code")
+
+  body      Json?
+  ip        String?  @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 

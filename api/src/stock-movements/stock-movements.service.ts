@@ -75,8 +75,8 @@ export class StockMovementsService {
   }
 
   async getProductStock(productId: number): Promise<ProductStockResponseDto> {
-    const product = await this.prisma.product.findUnique({
-      where: { id: productId },
+    const product = await this.prisma.product.findFirst({
+      where: { id: productId, deletedAt: null },
       select: {
         id: true,
         name: true,

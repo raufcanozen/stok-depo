@@ -9,7 +9,10 @@ import { UpdateWarehouseDto } from './dto/update-warehouse.dto.js';
 import { WarehouseQueryDto } from './dto/warehouse-query.dto.js';
 import { WarehouseResponseDto } from './dto/warehouse-response.dto.js';
 
-const withProductCount = { _count: { select: { products: true } } } satisfies Prisma.WarehouseInclude;
+/** Ürün sayısında arşivlenen ürünler sayılmaz */
+const withProductCount = {
+  _count: { select: { products: { where: { deletedAt: null } } } },
+} satisfies Prisma.WarehouseInclude;
 type WarehouseWithCount = Prisma.WarehouseGetPayload<{ include: typeof withProductCount }>;
 
 @Injectable()
@@ -80,6 +83,15 @@ export class WarehousesService {
     if (warehouse.productCount > 0) {
       throw new ConflictException(
         `Bu depoda ${warehouse.productCount} ürün var. Önce ürünleri başka bir depoya taşıyın.`,
+      );
+    }
+    // Silinen (arşivlenen) ürünlerin geçmişi bu kayda bağlı kalır
+    const archived = await this.prisma.product.count({
+      where: { warehouseId: id, deletedAt: { not: null } },
+    });
+    if (archived > 0) {
+      throw new ConflictException(
+        `Bu depoda silinmiş ${archived} ürünün geçmiş kayıtları var. Geçmiş korunduğu için silinemez.`,
       );
     }
     await this.prisma.warehouse.delete({ where: { id } });

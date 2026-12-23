@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
 import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { PurchaseOrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CacheService } from '../redis/cache.service.js';
 import { CreateSupplierDto } from './dto/create-supplier.dto.js';
@@ -26,15 +27,16 @@ export class SuppliersService {
   }
 
   private async loadAll(query: SupplierQueryDto): Promise<Paginated<SupplierResponseDto>> {
-    const where: Prisma.SupplierWhereInput = query.search
-      ? {
-          OR: [
+    const where: Prisma.SupplierWhereInput = {
+      deletedAt: null, // arşivlenen tedarikçiler listelenmez
+      OR: query.search
+        ? [
             { name: { contains: query.search, mode: 'insensitive' } },
             { email: { contains: query.search, mode: 'insensitive' } },
             { taxNumber: { contains: query.search } },
-          ],
-        }
-      : {};
+          ]
+        : undefined,
+    };
 
     const [suppliers, total] = await this.prisma.$transaction([
       this.prisma.supplier.findMany({
@@ -50,8 +52,8 @@ export class SuppliersService {
   }
 
   async findOne(id: number): Promise<SupplierResponseDto> {
-    const supplier = await this.prisma.supplier.findUnique({
-      where: { id },
+    const supplier = await this.prisma.supplier.findFirst({
+      where: { id, deletedAt: null },
       include: withOrderCount,
     });
     if (!supplier) {
@@ -76,14 +78,31 @@ export class SuppliersService {
     return toResponse(supplier);
   }
 
+  /**
+   * Siparişi olmayan tedarikçi tamamen silinir. Siparişi olan tedarikçi arşivlenir:
+   * listelerden kalkar, eski siparişlerde adıyla görünmeye devam eder.
+   * Açık (bekleyen/onaylı) siparişi olan tedarikçi silinmez.
+   */
   async remove(id: number): Promise<void> {
     const supplier = await this.findOne(id);
-    if (supplier.purchaseOrderCount > 0) {
+
+    const openOrders = await this.prisma.purchaseOrder.count({
+      where: {
+        supplierId: id,
+        status: { in: [PurchaseOrderStatus.PENDING, PurchaseOrderStatus.APPROVED] },
+      },
+    });
+    if (openOrders > 0) {
       throw new ConflictException(
-        `Bu tedarikçinin ${supplier.purchaseOrderCount} satın alma siparişi var. Sipariş geçmişi korunduğu için silinemez.`,
+        `Bu tedarikçinin ${openOrders} açık siparişi var. Siparişler teslim alınmadan veya iptal edilmeden silinemez.`,
       );
     }
-    await this.prisma.supplier.delete({ where: { id } });
+
+    if (supplier.purchaseOrderCount === 0) {
+      await this.prisma.supplier.delete({ where: { id } });
+      return;
+    }
+    await this.prisma.supplier.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 }
 

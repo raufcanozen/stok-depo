@@ -42,14 +42,18 @@ export class StockLedgerService {
     // 1) Atomik güncelleme. Azaltmada koşul "stok yeterliyse": kontrol ve güncelleme
     //    aynı SQL cümlesinde olduğu için aynı anda gelen iki istek stoğu eksiye düşüremez.
     const { count } = await tx.product.updateMany({
-      where: { id: productId, stock: type === MovementType.OUT ? { gte: quantity } : undefined },
+      where: {
+        id: productId,
+        deletedAt: null, // arşivlenen ürünün stoğu değişmez
+        stock: type === MovementType.OUT ? { gte: quantity } : undefined,
+      },
       data: { stock: { increment: delta } },
     });
 
     // 2) Hiçbir satır güncellenmediyse: ürün yok ya da stok yetersiz
     if (count === 0) {
-      const product = await tx.product.findUnique({
-        where: { id: productId },
+      const product = await tx.product.findFirst({
+        where: { id: productId, deletedAt: null },
         select: { stock: true },
       });
       if (!product) {
@@ -77,8 +81,8 @@ export class StockLedgerService {
     countedStock: number,
     context: MovementContext,
   ): Promise<StockMovementResponseDto> {
-    const product = await tx.product.findUnique({
-      where: { id: productId },
+    const product = await tx.product.findFirst({
+      where: { id: productId, deletedAt: null },
       select: { stock: true },
     });
     if (!product) {

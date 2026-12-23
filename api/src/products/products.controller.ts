@@ -94,10 +94,15 @@ export class ProductsController {
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Ürün silme (yalnızca Admin)' })
-  @ApiNoContentResponse({ description: 'Silindi' })
+  @ApiOperation({
+    summary: 'Ürün silme (yalnızca Admin)',
+    description:
+      'Geçmişi olmayan ürün tamamen silinir. Stok hareketi veya sipariş kalemi olan ürün arşivlenir: ' +
+      'listelerden kalkar, geçmiş kayıtlarda görünmeye devam eder, SKU yeni bir üründe kullanılabilir.',
+  })
+  @ApiNoContentResponse({ description: 'Silindi veya arşivlendi' })
   @ApiNotFoundResponse({ description: 'Ürün bulunamadı' })
-  @ApiConflictResponse({ description: 'Ürünün stok hareketi veya siparişi var' })
+  @ApiConflictResponse({ description: 'Ürün açık (bekleyen/onaylı) bir siparişte' })
   @ApiForbiddenResponse({ description: 'Yalnızca Admin silebilir' })
   remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.productsService.remove(id);

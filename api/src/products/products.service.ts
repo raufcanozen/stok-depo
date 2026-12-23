@@ -2,7 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { Paginated } from '../common/dto/paginated-response.dto.js';
 import { toOrderBy, toPaginated, toSkipTake } from '../common/utils/pagination.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { MovementType } from '../generated/prisma/enums.js';
+import { MovementType, PurchaseOrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StockLedgerService } from '../stock-movements/stock-ledger.service.js';
 import { CreateProductDto } from './dto/create-product.dto.js';
@@ -28,6 +28,7 @@ export class ProductsService {
     const { fields } = this.prisma.product;
     // Gönderilmeyen filtre undefined kalır; Prisma undefined olan koşulları yok sayar
     const where: Prisma.ProductWhereInput = {
+      deletedAt: null, // arşivlenen ürünler listelenmez
       categoryId: query.categoryId,
       warehouseId: query.warehouseId,
       // İki sütunu karşılaştırma: stock <= criticalStock (veya >)
@@ -59,7 +60,10 @@ export class ProductsService {
   }
 
   async findOne(id: number): Promise<ProductResponseDto> {
-    const product = await this.prisma.product.findUnique({ where: { id }, include: withRelations });
+    const product = await this.prisma.product.findFirst({
+      where: { id, deletedAt: null },
+      include: withRelations,
+    });
     if (!product) {
       throw new NotFoundException(`${id} numaralı ürün bulunamadı`);
     }
@@ -90,24 +94,38 @@ export class ProductsService {
     return toResponse(product);
   }
 
-  /** Stok hareketi veya sipariş kalemi olan ürün silinmez: geçmiş kayıtlar korunmalı */
+  /**
+   * Geçmişi olmayan ürün tamamen silinir. Stok hareketi veya sipariş kalemi olan ürün
+   * arşivlenir: listelerden kalkar, geçmiş kayıtlarda adıyla görünmeye devam eder.
+   * Açık (bekleyen/onaylı) bir siparişteki ürün, sipariş teslim alınabilsin diye silinmez.
+   */
   async remove(id: number): Promise<void> {
-    const product = await this.prisma.product.findUnique({
-      where: { id },
+    const product = await this.prisma.product.findFirst({
+      where: { id, deletedAt: null },
       select: { _count: { select: { stockMovements: true, purchaseOrderItems: true } } },
     });
     if (!product) {
       throw new NotFoundException(`${id} numaralı ürün bulunamadı`);
     }
 
-    const { stockMovements, purchaseOrderItems } = product._count;
-    if (stockMovements > 0 || purchaseOrderItems > 0) {
+    const openOrders = await this.prisma.purchaseOrder.count({
+      where: {
+        status: { in: [PurchaseOrderStatus.PENDING, PurchaseOrderStatus.APPROVED] },
+        items: { some: { productId: id } },
+      },
+    });
+    if (openOrders > 0) {
       throw new ConflictException(
-        `Bu ürünün ${stockMovements} stok hareketi ve ${purchaseOrderItems} sipariş kalemi var. ` +
-          'Geçmiş kayıtlar korunduğu için silinemez.',
+        `Bu ürün ${openOrders} açık siparişte var. Siparişler teslim alınmadan veya iptal edilmeden silinemez.`,
       );
     }
-    await this.prisma.product.delete({ where: { id } });
+
+    const { stockMovements, purchaseOrderItems } = product._count;
+    if (stockMovements === 0 && purchaseOrderItems === 0) {
+      await this.prisma.product.delete({ where: { id } });
+      return;
+    }
+    await this.prisma.product.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 }
 

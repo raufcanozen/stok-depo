@@ -9,7 +9,10 @@ import { CategoryResponseDto } from './dto/category-response.dto.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
 
-const withProductCount = { _count: { select: { products: true } } } satisfies Prisma.CategoryInclude;
+/** Ürün sayısında arşivlenen ürünler sayılmaz */
+const withProductCount = {
+  _count: { select: { products: { where: { deletedAt: null } } } },
+} satisfies Prisma.CategoryInclude;
 type CategoryWithCount = Prisma.CategoryGetPayload<{ include: typeof withProductCount }>;
 
 @Injectable()
@@ -80,6 +83,15 @@ export class CategoriesService {
     if (category.productCount > 0) {
       throw new ConflictException(
         `Bu kategoride ${category.productCount} ürün var. Önce ürünleri başka bir kategoriye taşıyın.`,
+      );
+    }
+    // Silinen (arşivlenen) ürünlerin geçmişi bu kayda bağlı kalır
+    const archived = await this.prisma.product.count({
+      where: { categoryId: id, deletedAt: { not: null } },
+    });
+    if (archived > 0) {
+      throw new ConflictException(
+        `Bu kategoride silinmiş ${archived} ürünün geçmiş kayıtları var. Geçmiş korunduğu için silinemez.`,
       );
     }
     await this.prisma.category.delete({ where: { id } });

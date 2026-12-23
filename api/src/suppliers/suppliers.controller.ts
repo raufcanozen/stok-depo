@@ -86,10 +86,15 @@ export class SuppliersController {
   @Delete(':id')
   @Roles(Role.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Tedarikçi silme (yalnızca Admin, siparişi yoksa)' })
-  @ApiNoContentResponse({ description: 'Silindi' })
+  @ApiOperation({
+    summary: 'Tedarikçi silme (yalnızca Admin)',
+    description:
+      'Siparişi olmayan tedarikçi tamamen silinir. Siparişi olan tedarikçi arşivlenir: ' +
+      'listelerden kalkar, eski siparişlerde görünmeye devam eder, vergi numarası tekrar kullanılabilir.',
+  })
+  @ApiNoContentResponse({ description: 'Silindi veya arşivlendi' })
   @ApiNotFoundResponse({ description: 'Tedarikçi bulunamadı' })
-  @ApiConflictResponse({ description: 'Tedarikçinin siparişi var' })
+  @ApiConflictResponse({ description: 'Tedarikçinin açık (bekleyen/onaylı) siparişi var' })
   @ApiForbiddenResponse({ description: 'Yalnızca Admin silebilir' })
   remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.suppliersService.remove(id);

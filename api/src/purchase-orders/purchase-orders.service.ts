@@ -94,6 +94,8 @@ export class PurchaseOrdersService {
       throw new BadRequestException('Sipariş toplamı çok büyük; siparişi bölün');
     }
 
+    await this.assertNotArchived(dto);
+
     const id = await this.nextOrderId();
     const order = await this.prisma.purchaseOrder.create({
       data: {
@@ -109,6 +111,23 @@ export class PurchaseOrdersService {
       include: detailInclude,
     });
     return toDetailResponse(order);
+  }
+
+  /** Arşivlenen tedarikçiye veya arşivlenen ürünle yeni sipariş açılamaz */
+  private async assertNotArchived(dto: CreatePurchaseOrderDto): Promise<void> {
+    const archived = { not: null };
+    const [supplier, products] = await this.prisma.$transaction([
+      this.prisma.supplier.count({ where: { id: dto.supplierId, deletedAt: archived } }),
+      this.prisma.product.count({
+        where: { id: { in: dto.items.map((i) => i.productId) }, deletedAt: archived },
+      }),
+    ]);
+    if (supplier > 0) {
+      throw new BadRequestException('Bu tedarikçi silinmiş; yeni sipariş açılamaz');
+    }
+    if (products > 0) {
+      throw new BadRequestException('Siparişteki ürünlerden biri silinmiş; yeni sipariş açılamaz');
+    }
   }
 
   async updateStatus(

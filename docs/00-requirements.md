@@ -70,20 +70,20 @@ Self-registration creates a `VIEWER` account; only an Admin can give a higher ro
 | FR-MD-1 | Category and warehouse names are unique. |
 | FR-MD-2 | A warehouse has an optional location and capacity (positive integer). |
 | FR-MD-3 | A supplier has a name, email, phone, optional address and a unique 10–11 digit tax number. |
-| FR-MD-4 | A category or warehouse with products, or a supplier with orders, cannot be deleted. |
+| FR-MD-4 | A category or warehouse with products cannot be deleted. A supplier without orders is deleted; a supplier with orders is archived (hidden from lists, kept in order history). A supplier with open orders cannot be deleted. |
 
 ### 3.4 Products
 
 | ID | Requirement |
 |----|-------------|
 | FR-PRD-1 | A product has a name, SKU, optional description, category, warehouse, critical stock level and price. |
-| FR-PRD-2 | The SKU is unique and consists of letters, digits and single hyphens (e.g. `MOUSE-001`). It is stored in upper case. |
+| FR-PRD-2 | The SKU is unique among active (not archived) products and consists of letters, digits and single hyphens (e.g. `MOUSE-001`). It is stored in upper case. |
 | FR-PRD-3 | Price is between 0 and 99,999,999.99 with at most two decimals. |
 | FR-PRD-4 | Initial stock can be given at creation; it is recorded as an `IN` movement. |
 | FR-PRD-5 | Stock cannot be changed through product update; it changes only through stock movements. |
 | FR-PRD-6 | A product is "low stock" when its stock is less than or equal to its critical stock level. |
 | FR-PRD-7 | Products can be filtered by category, warehouse and low stock, and sorted by name, SKU, price, stock and date. |
-| FR-PRD-8 | A product with stock movements or order lines cannot be deleted. |
+| FR-PRD-8 | A product without history is deleted; a product with stock movements or order lines is archived (hidden from lists and new operations, kept in history). A product in an open order cannot be deleted. |
 
 ### 3.5 Stock Movements
 

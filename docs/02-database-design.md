@@ -27,8 +27,8 @@ erDiagram
 | `refresh_tokens` | Sessions | `token_hash` (unique, SHA-256), `expires_at`, `revoked_at` |
 | `categories` | Product categories | `name` (unique) |
 | `warehouses` | Warehouses | `name` (unique), `location`, `capacity` |
-| `suppliers` | Suppliers | `tax_number` (unique), `email`, `phone` |
-| `products` | Products | `sku` (unique), `stock`, `critical_stock`, `price`, `category_id`, `warehouse_id` |
+| `suppliers` | Suppliers | `tax_number` (unique among active suppliers), `email`, `phone`, `deleted_at` |
+| `products` | Products | `sku` (unique among active products), `stock`, `critical_stock`, `price`, `category_id`, `warehouse_id`, `deleted_at` |
 | `stock_movements` | Stock movements | `type`, `quantity`, `previous_stock`, `new_stock`, `user_id`, `purchase_order_id` |
 | `purchase_orders` | Purchase orders | `order_number` (unique, e.g. `PO-2026-00001`), `status`, `total_amount`, `expected_date`, `received_at` |
 | `purchase_order_items` | Order lines | `product_id`, `quantity`, `unit_price` |
@@ -61,14 +61,16 @@ Business rules are enforced in the database as well as in code, so data stays co
 
 | Relation | Behavior | Meaning |
 |----------|----------|---------|
-| Category/Warehouse → Product | `RESTRICT` | A category or warehouse with products cannot be deleted (409) |
-| Product → Movement, Order line | `RESTRICT` | A product with history cannot be deleted (409) |
-| Supplier → Order | `RESTRICT` | A supplier with orders cannot be deleted (409) |
+| Category/Warehouse → Product | `RESTRICT` | A category or warehouse with products (including archived ones) cannot be deleted (409) |
+| Product → Movement, Order line | `RESTRICT` | A product with history is archived instead of deleted |
+| Supplier → Order | `RESTRICT` | A supplier with orders is archived instead of deleted |
 | Order → Line | `CASCADE` | Deleting an order deletes its lines |
 | Order → Movement | `SET NULL` | The movement is kept; the order link is cleared |
 | User → Refresh token | `CASCADE` | A user's sessions are deleted with the user |
 
 Users are never deleted, only deactivated, so the "who did it" information in movement and order history is preserved.
+
+Products and suppliers with history are archived (soft delete): `DELETE` sets `deleted_at` instead of removing the row. Archived rows are hidden from lists, detail pages and new operations (stock movements, new orders), but past movements and orders still show their name. A product in an open order, or a supplier with open orders, cannot be deleted until the order is received or cancelled. Rows without history are still deleted completely.
 
 ## Indexes
 
@@ -89,3 +91,4 @@ In addition to unique fields, there are indexes for frequently used filters:
 | `20261112092711_supplier_zorunlu_alanlar` | Supplier email, phone and tax number made required |
 | `20261127084348_guvenlik_ve_denetim_kaydi` | CHECK constraints, audit log table, additional indexes |
 | `20261215120000_arama_ve_filtre_indeksleri` | `pg_trgm` extension, search and filter indexes (adds indexes only, data is unchanged) |
+| `20261223120000_urun_ve_tedarikci_arsivleme` | `deleted_at` on products and suppliers; SKU and tax number unique only among active rows (adds an empty column, data is unchanged) |
