@@ -1,0 +1,140 @@
+<!-- "Dosya seç" butonları bu gizli alanı açar -->
+<input #fileInput type="file" accept=".csv,text/csv" hidden (change)="onFileSelected($event)" />
+
+<nz-modal
+  [nzVisible]="open()"
+  nzTitle="CSV'den ürün içe aktar"
+  [nzWidth]="1100"
+  [nzClosable]="phase() !== 'importing'"
+  [nzMaskClosable]="false"
+  [nzFooter]="footer"
+  (nzOnCancel)="close()"
+>
+  <ng-container *nzModalContent>
+    @if (phase() === 'select') {
+      <p>Dosyadaki ürünler tek seferde eklenir. İlk satır başlık satırı olmalıdır.</p>
+      <ul class="hints">
+        <li><strong>Zorunlu sütunlar:</strong> SKU, Ad, Kategori, Depo, Birim fiyat</li>
+        <li><strong>İsteğe bağlı:</strong> Stok (başlangıç stoğu), Kritik stok, Açıklama</li>
+        <li>Kategori ve depo, uygulamadaki adlarıyla yazılır.</li>
+        <li>"CSV indir" ile alınan ürün listesi de aynı biçimdedir.</li>
+        <li>Bir dosyada en fazla {{ maxRows }} ürün olabilir.</li>
+      </ul>
+
+      <div class="pick">
+        <button nz-button nzType="primary" [nzLoading]="reading()" (click)="fileInput.click()">
+          <nz-icon nzType="upload" />
+          Dosya seç
+        </button>
+        <button nz-button nzType="link" (click)="downloadTemplate()">
+          <nz-icon nzType="download" />
+          Şablonu indir
+        </button>
+      </div>
+
+      @if (fileError(); as error) {
+        <nz-alert class="file-error" nzType="error" nzShowIcon [nzMessage]="error" />
+      }
+    } @else {
+      <div class="summary">
+        @switch (phase()) {
+          @case ('preview') {
+            <span>
+              <strong>{{ fileName() }}</strong>: {{ readyCount() }} satır eklenmeye hazır
+            </span>
+            @if (invalidCount()) {
+              <span class="error">{{ invalidCount() }} satır hatalı, eklenmeyecek</span>
+            }
+          }
+          @case ('importing') {
+            <span>Ekleniyor: {{ processed() }} / {{ toSend() }}</span>
+            <nz-progress class="progress" [nzPercent]="percent()" nzSize="small" />
+          }
+          @case ('done') {
+            <span class="ok">{{ createdCount() }} ürün eklendi</span>
+            @if (failedCount() + invalidCount()) {
+              <span class="error">{{ failedCount() + invalidCount() }} satır eklenemedi</span>
+            }
+          }
+        }
+      </div>
+
+      <nz-table
+        #table
+        [nzData]="rows()"
+        nzSize="small"
+        [nzPageSize]="10"
+        [nzShowPagination]="rows().length > 10"
+        [nzScroll]="{ x: '1000px' }"
+      >
+        <thead>
+          <tr>
+            <th nzWidth="56px">Satır</th>
+            <th nzWidth="120px">SKU</th>
+            <th nzWidth="160px">Ad</th>
+            <th nzWidth="120px">Kategori</th>
+            <th nzWidth="130px">Depo</th>
+            <th nzWidth="64px" nzAlign="right">Stok</th>
+            <th nzWidth="90px" nzAlign="right">Fiyat</th>
+            <th nzWidth="260px">Durum</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of table.data; track row.line) {
+            <tr>
+              <td class="muted">{{ row.line }}</td>
+              <td class="sku">{{ row.sku }}</td>
+              <td>{{ row.name }}</td>
+              <td>{{ row.category }}</td>
+              <td>{{ row.warehouse }}</td>
+              <td nzAlign="right">{{ row.stock }}</td>
+              <td nzAlign="right">{{ row.price }}</td>
+              <td>
+                @switch (row.status) {
+                  @case ('ready') {
+                    <span class="muted">Hazır</span>
+                  }
+                  @case ('created') {
+                    <span class="ok">Eklendi</span>
+                  }
+                  @case ('failed') {
+                    <span class="error">{{ row.message }}</span>
+                  }
+                  @default {
+                    <span class="error">{{ row.errors.join(', ') }}</span>
+                  }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    }
+  </ng-container>
+
+  <ng-template #footer>
+    @switch (phase()) {
+      @case ('select') {
+        <button nz-button (click)="close()">Vazgeç</button>
+      }
+      @case ('preview') {
+        <button nz-button (click)="fileInput.click()">Başka dosya seç</button>
+        <button nz-button nzType="primary" [disabled]="!readyCount()" (click)="startImport()">
+          {{ readyCount() }} ürünü ekle
+        </button>
+      }
+      @case ('importing') {
+        <button nz-button nzType="primary" nzLoading>Ekleniyor</button>
+      }
+      @case ('done') {
+        @if (failedCount() + invalidCount()) {
+          <button nz-button (click)="downloadErrors()">
+            <nz-icon nzType="download" />
+            Eklenemeyen satırları indir
+          </button>
+        }
+        <button nz-button nzType="primary" (click)="close()">Kapat</button>
+      }
+    }
+  </ng-template>
+</nz-modal>

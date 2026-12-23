@@ -1,0 +1,50 @@
+.hints {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: var(--muted);
+}
+
+.hints strong {
+  color: var(--ink);
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.file-error {
+  margin-top: 16px;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+
+.progress {
+  flex: 1;
+  min-width: 160px;
+}
+
+.sku {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.ok {
+  color: #237804;
+  font-weight: 600;
+}
+
+.error {
+  color: #cf1322;
+}

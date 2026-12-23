@@ -10,6 +10,10 @@
     CSV indir
   </button>
   @if (canEdit) {
+    <button nz-button (click)="importOpen.set(true)">
+      <nz-icon nzType="upload" />
+      İçe aktar
+    </button>
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />
       Yeni ürün
@@ -107,7 +111,7 @@
         <td class="sku">{{ product.sku }}</td>
         <td class="name">
           <a [routerLink]="['/products', product.id]">{{ product.name }}</a>
-                    <div class="mobile-only muted small">
+          <div class="mobile-only muted small">
             Stok: <span [class.low]="isLowStock(product)">{{ product.stock | number }}</span>
           </div>
         </td>
@@ -256,3 +260,7 @@
     </form>
   </ng-container>
 </nz-modal>
+
+@if (canEdit) {
+  <app-product-import [(open)]="importOpen" (imported)="list.reloadAfterCreate()" />
+}

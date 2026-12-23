@@ -33,6 +33,7 @@ import { CategoriesService } from '../categories/categories.service';
 import { WarehousesService } from '../warehouses/warehouses.service';
 import { Product, ProductQuery } from './product.models';
 import { ProductsService } from './products.service';
+import { ProductImport } from './product-import/product-import';
 
 /** Backend'deki SKU kuralı: büyük harf/rakam blokları, aralarında tek tire (ör. MOUSE-001) */
 const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
@@ -56,6 +57,7 @@ const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
     NzSelectModule,
     NzTableModule,
     PageHeader,
+    ProductImport,
     SearchInput,
   ],
   templateUrl: './products.html',
@@ -110,11 +112,13 @@ export class Products {
   }
 
   protected onLowStockFilter(checked: boolean): void {
-    // İşaretli değilse filtre hiç gönderilmez (tüm ürünler)
+    
     this.list.setQuery({ lowStock: checked || undefined, page: 1 });
   }
 
-  // ---- CSV dışa aktarma ----
+  
+  protected readonly importOpen = signal(false);
+
   protected readonly exporting = signal(false);
 
   /** Mevcut arama, filtre ve sıralamayla tüm sayfaları çekip CSV olarak indirir */
