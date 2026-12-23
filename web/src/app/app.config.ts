@@ -27,8 +27,10 @@ import {
   TeamOutline,
   DashboardOutline,
   MenuOutline,
+  BellOutline,
 } from '@ant-design/icons-angular/icons';
 import { authInterceptor } from './core/auth/auth.interceptor';
+import { stockChangeInterceptor } from './layout/low-stock-alert/stock-change.interceptor';
 import { routes } from './app.routes';
 
 registerLocaleData(tr);
@@ -40,8 +42,7 @@ export const appConfig: ApplicationConfig = {
 
     { provide: LOCALE_ID, useValue: 'tr' },
 
-    provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
-
+    provideHttpClient(withFetch(), withInterceptors([authInterceptor, stockChangeInterceptor])),
     provideNzI18n(tr_TR),
     provideNzDateFnsAdapter(),
 
@@ -65,6 +66,7 @@ export const appConfig: ApplicationConfig = {
       DashboardOutline,
       DownloadOutline,
       MenuOutline,
+      BellOutline,
     ]),
     // Ana renk (styles.css'teki --accent ile aynı). angular.json'da variable.min.css gerekir.
     provideNzConfig({ theme: { primaryColor: '#002FA7' } }),

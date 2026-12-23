@@ -48,6 +48,7 @@
       </div>
 
       @if (auth.user(); as user) {
+          <app-low-stock-alert />
         <div class="user">
           <span class="name">{{ user.name }}</span>
           <span class="role">{{ roleLabels[user.role] }}</span>

@@ -78,13 +78,25 @@
     padding: 16px;
   }
 
-  /* Dar ekranda kullanıcının yalnızca adı görünür */
   .role {
     display: none;
   }
 
+  .name {
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* Dar ekranda yalnızca ikon (üst çubuk sığsın) */
   .wide-only {
+    display: none;
+  }
+}
+
+@media (max-width: 374.98px) {
+  .user {
     display: none;
   }
 }

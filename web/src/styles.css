@@ -50,3 +50,14 @@ body {
     box-shadow: none !important;
   }
 }
+
+@media (max-width: 576px) {
+  .cdk-overlay-pane:has(> .low-stock-popover) {
+    left: 16px !important;
+    right: 16px !important;
+  }
+
+  .low-stock-popover .ant-popover-arrow {
+    display: none;
+  }
+}

@@ -1,0 +1,72 @@
+.bell-icon {
+  font-size: 18px;
+}
+
+.panel {
+  width: 300px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+}
+
+.row:hover .row-name {
+  color: var(--accent);
+}
+
+.row-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row-figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stoğu hiç kalmamış ürün */
+.row-figure.empty strong {
+  color: #cf1322;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.empty-text,
+.more {
+  margin: 8px 0 0;
+}
+
+.all {
+  display: block;
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+/* Telefonda panel ekran genişliğinde açılır (iki yanda 16px boşluk) */
+@media (max-width: 576px) {
+  .panel {
+    width: calc(100vw - 64px);
+  }
+}

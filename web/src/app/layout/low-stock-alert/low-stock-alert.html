@@ -1,0 +1,57 @@
+<button
+  nz-button
+  nzType="text"
+  class="bell"
+  nz-popover
+  nzPopoverTrigger="click"
+  nzPopoverPlacement="bottomRight"
+  nzPopoverOverlayClassName="low-stock-popover"
+  [nzPopoverContent]="panel"
+  [nzPopoverVisible]="open()"
+  (nzPopoverVisibleChange)="open.set($event)"
+  [attr.aria-label]="label()"
+>
+  <nz-badge [nzCount]="alert.count() ?? 0" [nzOverflowCount]="99" nzSize="small">
+    <nz-icon nzType="bell" class="bell-icon" />
+  </nz-badge>
+</button>
+
+<ng-template #panel>
+  <div class="panel">
+    <div class="panel-head">
+      <strong>Kritik stok</strong>
+      @if (alert.count(); as count) {
+        <span class="muted">{{ count }} ürün</span>
+      }
+    </div>
+
+    @for (p of alert.items(); track p.id) {
+      <a class="row" [routerLink]="['/products', p.id]" (click)="open.set(false)">
+        <span class="row-name">
+          {{ p.name }}
+          <span class="muted small">{{ p.sku }}</span>
+        </span>
+        <span class="row-figure" [class.empty]="p.stock === 0">
+          <strong>{{ p.stock }}</strong> / {{ p.criticalStock }}
+        </span>
+      </a>
+    } @empty {
+      <p class="empty-text muted">Kritik seviyede ürün yok.</p>
+    }
+
+    @if (more() > 0) {
+      <p class="more muted">ve {{ more() }} ürün daha</p>
+    }
+
+    @if (alert.count()) {
+      <a
+        class="all"
+        routerLink="/products"
+        [queryParams]="{ lowStock: true }"
+        (click)="open.set(false)"
+      >
+        Tümünü gör
+      </a>
+    }
+  </div>
+</ng-template>

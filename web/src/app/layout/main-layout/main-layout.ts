@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -12,6 +12,8 @@ import { ROLE_LABELS } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { Permission } from '../../core/auth/permissions';
 import { ChangePassword } from '../change-password/change-password';
+import { LowStockAlert } from '../low-stock-alert/low-stock-alert';
+import { LowStockService } from '../low-stock-alert/low-stock.service';
 
 interface MenuItem {
   label: string;
@@ -47,6 +49,7 @@ const MENU: MenuItem[] = [
     NzLayoutModule,
     NzMenuModule,
     ChangePassword,
+    LowStockAlert,
   ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.css',
@@ -72,5 +75,10 @@ export class MainLayout {
         filter((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.menuOpen.set(false));
-  }}
+            .subscribe(() => this.menuOpen.set(false));
+
+    const lowStock = inject(LowStockService);
+    lowStock.start();
+    inject(DestroyRef).onDestroy(() => lowStock.stop());
+  }
+}
