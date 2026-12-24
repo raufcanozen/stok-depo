@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCheckboxModule } from 'ng-zorro-antd/checkbox';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -35,6 +35,7 @@ import { WarehousesService } from '../warehouses/warehouses.service';
 import { Product, ProductQuery } from './product.models';
 import { ProductsService } from './products.service';
 import { ProductImport } from './product-import/product-import';
+import { CapacityCheck } from '../warehouses/capacity-check';
 
 /** Backend'deki SKU kuralı: büyük harf/rakam blokları, aralarında tek tire (ör. MOUSE-001) */
 const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
@@ -63,6 +64,7 @@ const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
     SearchInput,
   ],
   templateUrl: './products.html',
+  providers: [CapacityCheck],
   styleUrl: './products.css',
 })
 export class Products {
@@ -70,6 +72,7 @@ export class Products {
   private readonly categoriesService = inject(CategoriesService);
   private readonly warehousesService = inject(WarehousesService);
   private readonly message = inject(NzMessageService);
+  private readonly capacity = inject(CapacityCheck);
   protected readonly auth = inject(AuthService);
 
   // Yetkiler: core/auth/permissions.ts
@@ -114,11 +117,9 @@ export class Products {
   }
 
   protected onLowStockFilter(checked: boolean): void {
-    
     this.list.setQuery({ lowStock: checked || undefined, page: 1 });
   }
 
-  
   protected readonly importOpen = signal(false);
 
   // ---- Dışa aktarma (CSV, Excel, PDF) ----
@@ -244,11 +245,26 @@ export class Products {
       criticalStock: value.criticalStock,
     };
 
+    // Başlangıç stoğu veya depo değişikliği hedef depoya stok ekler: kapasite aşılacaksa önce sorulur
+    const added = editing
+      ? editing.warehouseId === input.warehouseId
+        ? 0
+        : editing.stock
+      : value.stock;
     this.saving.set(true);
-    const request = editing
-      ? this.service.update(editing.id, input)
-      : this.service.create({ ...input, stock: value.stock });
+    this.capacity.confirm([{ warehouseId: input.warehouseId, quantity: added }]).subscribe((ok) => {
+      if (!ok) {
+        this.saving.set(false);
+        return;
+      }
+      const request = editing
+        ? this.service.update(editing.id, input)
+        : this.service.create({ ...input, stock: value.stock });
+      this.submit(request, editing !== null);
+    });
+  }
 
+  private submit(request: Observable<Product>, editing: boolean): void {
     request.subscribe({
       next: () => {
         this.message.success(editing ? 'Ürün güncellendi' : 'Ürün eklendi');

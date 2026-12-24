@@ -64,6 +64,8 @@ The following were verified in the browser:
 - [x] The bell in the header shows how many products are at or below critical stock; the count updates right after a stock movement and the list opens the product
 - [x] Supplier detail shows contact details, order summary and the supplier's orders; warehouse detail shows occupancy (total stock / capacity), stock value and the warehouse's products
 - [x] Products, stock movements and a warehouse's products are exported as Excel, PDF and CSV; Turkish characters are correct in all three
+- [x] An action that would exceed a warehouse's capacity asks for confirmation; "Vazgeç" sends nothing. Lowering a capacity below the current stock asks too
+- [x] CSV import reads Turkish thousand separators (`1.000` → 1000) and decimals (`1.250,50`, `12.5`)
 
 **Business flows**
 - [x] Creating a product records the initial stock as a movement

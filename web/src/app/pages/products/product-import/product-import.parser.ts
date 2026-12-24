@@ -64,11 +64,17 @@ export function normalizeName(value: string): string {
   return value.trim().toLocaleLowerCase('tr');
 }
 
-/** "1.234,56", "1234,56" ve "1234.56" biçimlerini sayıya çevirir; geçersizse NaN */
+/**
+ * "1.234,56", "1234,56", "1.000" (Türkçe binlik ayırıcı) ve "1234.56" biçimlerini sayıya çevirir;
+ * geçersizse NaN. Virgül yoksa ve noktalar üçer haneli grupları ayırıyorsa (1.000, 12.500)
+ * nokta binlik ayırıcı sayılır; aksi halde (12.5) ondalık ayırıcıdır.
+ */
 export function parseNumber(value: string): number {
   const text = value.replace(/\s/g, '');
   if (text === '') return NaN;
-  const normalized = text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text;
+  const thousands = /^-?\d{1,3}(\.\d{3})+$/.test(text);
+  const normalized =
+    text.includes(',') || thousands ? text.replace(/\./g, '').replace(',', '.') : text;
   return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
 }
 

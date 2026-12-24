@@ -22,6 +22,7 @@ import {
   buildImportRows,
   normalizeName,
 } from './product-import.parser';
+import { CapacityCheck } from '../../warehouses/capacity-check';
 
 /** Seçilebilecek en büyük dosya */
 const MAX_FILE_BYTES = 1_000_000;
@@ -46,6 +47,7 @@ function importError(err: unknown): string {
     NzTableModule,
   ],
   templateUrl: './product-import.html',
+  providers: [CapacityCheck],
   styleUrl: './product-import.css',
 })
 export class ProductImport {
@@ -54,6 +56,7 @@ export class ProductImport {
   private readonly warehouses = inject(WarehousesService);
   private readonly message = inject(NzMessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly capacity = inject(CapacityCheck);
 
   /** Pencere açık mı? Üst bileşenle iki yönlü bağlanır: [(open)] */
   readonly open = model(false);
@@ -142,6 +145,17 @@ export class ProductImport {
     const ready = this.rows().filter((r) => r.status === 'ready');
     if (ready.length === 0) return;
 
+    // Başlangıç stokları depo kapasitesini aşacaksa önce sorulur
+    const additions = ready.map((r) => ({
+      warehouseId: r.input!.warehouseId,
+      quantity: r.input!.stock ?? 0,
+    }));
+    this.capacity.confirm(additions).subscribe((ok) => {
+      if (ok) this.send(ready);
+    });
+  }
+
+  private send(ready: ImportRow[]): void {
     this.toSend.set(ready.length);
     this.processed.set(0);
     this.phase.set('importing');

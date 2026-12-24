@@ -3,7 +3,7 @@ import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDescriptionsModule } from 'ng-zorro-antd/descriptions';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -29,6 +29,7 @@ import {
   StockMovementQuery,
 } from '../stock-movements/stock-movement.models';
 import { StockMovementsService } from '../stock-movements/stock-movements.service';
+import { CapacityCheck } from '../warehouses/capacity-check';
 
 /** Ürün detayı: bilgiler, stok işlemleri ve hareket geçmişi (/products/:id) */
 @Component({
@@ -52,12 +53,14 @@ import { StockMovementsService } from '../stock-movements/stock-movements.servic
     NzTableModule,
   ],
   templateUrl: './product-detail.html',
+  providers: [CapacityCheck],
   styleUrl: './product-detail.css',
 })
 export class ProductDetail {
   private readonly productsService = inject(ProductsService);
   private readonly movementsService = inject(StockMovementsService);
   private readonly message = inject(NzMessageService);
+  private readonly capacity = inject(CapacityCheck);
   protected readonly auth = inject(AuthService);
   /** "Geri" linki listeye son bırakılan sayfa ve filtrelerle döner */
   protected readonly backParams = lastListParams('/products');
@@ -172,6 +175,23 @@ export class ProductDetail {
 
     const { quantity, note } = this.form.getRawValue();
     const input = { quantity, note: note.trim() || undefined };
+
+    // Giriş ve sayım stoğu artırabilir: depo kapasitesi aşılacaksa önce sorulur
+    this.saving.set(true);
+    const check =
+      mode === 'OUT'
+        ? of(true)
+        : this.capacity.confirmForProduct(this.id, (current) =>
+            mode === 'IN' ? current + quantity : quantity,
+          );
+    check.subscribe((ok) => {
+      if (ok) this.submit(mode, input);
+      else this.saving.set(false);
+    });
+  }
+
+  private submit(mode: MovementType, input: { quantity: number; note?: string }): void {
+    const { quantity } = input;
     const request =
       mode === 'IN'
         ? this.movementsService.increase(this.id, input)
@@ -179,7 +199,6 @@ export class ProductDetail {
           ? this.movementsService.decrease(this.id, input)
           : this.movementsService.adjust(this.id, quantity, input.note);
 
-    this.saving.set(true);
     request.subscribe({
       next: (movement) => {
         this.message.success(

@@ -9,6 +9,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -38,6 +39,7 @@ import {
   StockMovementQuery,
 } from './stock-movement.models';
 import { StockMovementsService } from './stock-movements.service';
+import { CapacityCheck } from '../warehouses/capacity-check';
 
 /** Tüm ürünlerin stok hareketleri: filtreleme ve yeni hareket ekleme */
 @Component({
@@ -62,12 +64,14 @@ import { StockMovementsService } from './stock-movements.service';
     SearchInput,
   ],
   templateUrl: './stock-movements.html',
+  providers: [CapacityCheck],
   styleUrl: './stock-movements.css',
 })
 export class StockMovements {
   private readonly service = inject(StockMovementsService);
   private readonly productsService = inject(ProductsService);
   private readonly message = inject(NzMessageService);
+  private readonly capacity = inject(CapacityCheck);
   protected readonly auth = inject(AuthService);
   protected readonly labels = MOVEMENT_LABELS;
 
@@ -235,6 +239,23 @@ export class StockMovements {
     const { productId, type, quantity, note } = this.form.getRawValue();
     const input = { quantity, note: note.trim() || undefined };
     const id = productId!;
+
+    // Giriş ve sayım stoğu artırabilir: depo kapasitesi aşılacaksa önce sorulur
+    this.saving.set(true);
+    const check =
+      type === 'OUT'
+        ? of(true)
+        : this.capacity.confirmForProduct(id, (current) =>
+            type === 'IN' ? current + quantity : quantity,
+          );
+    check.subscribe((ok) => {
+      if (ok) this.submit(id, type, input);
+      else this.saving.set(false);
+    });
+  }
+
+  private submit(id: number, type: MovementType, input: { quantity: number; note?: string }): void {
+    const { quantity } = input;
     const request =
       type === 'IN'
         ? this.service.increase(id, input)
@@ -242,7 +263,6 @@ export class StockMovements {
           ? this.service.decrease(id, input)
           : this.service.adjust(id, quantity, input.note);
 
-    this.saving.set(true);
     request.subscribe({
       next: (movement) => {
         this.message.success(

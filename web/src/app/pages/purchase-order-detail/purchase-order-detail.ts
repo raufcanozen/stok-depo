@@ -6,6 +6,7 @@ import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDescriptionsModule } from 'ng-zorro-antd/descriptions';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
+import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzResultModule } from 'ng-zorro-antd/result';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
@@ -21,6 +22,7 @@ import {
   PurchaseOrderDetail as OrderDetail,
 } from '../purchase-orders/purchase-order.models';
 import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.service';
+import { CapacityCheck } from '../warehouses/capacity-check';
 
 /** Sipariş detayı: kalemler ve durum işlemleri (/purchase-orders/:id) */
 @Component({
@@ -32,6 +34,7 @@ import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.servic
     NzButtonModule,
     NzDescriptionsModule,
     NzIconModule,
+    NzModalModule,
     NzPopconfirmModule,
     NzResultModule,
     NzSpinModule,
@@ -39,11 +42,13 @@ import { PurchaseOrdersService } from '../purchase-orders/purchase-orders.servic
     NzTagModule,
   ],
   templateUrl: './purchase-order-detail.html',
+  providers: [CapacityCheck],
   styleUrl: './purchase-order-detail.css',
 })
 export class PurchaseOrderDetail {
   private readonly service = inject(PurchaseOrdersService);
   private readonly message = inject(NzMessageService);
+  private readonly capacity = inject(CapacityCheck);
   private readonly auth = inject(AuthService);
   /** "Geri" linki listeye son bırakılan sayfa ve filtrelerle döner */
   protected readonly backParams = lastListParams('/purchase-orders');
@@ -98,6 +103,15 @@ export class PurchaseOrderDetail {
 
   protected changeStatus(next: OrderStatus): void {
     this.updating.set(next);
+    // Teslim almak stokları artırır: depo kapasitesi aşılacaksa önce sorulur
+    const items = next === 'RECEIVED' ? (this.order()?.items ?? []) : [];
+    this.capacity.confirmForItems(items).subscribe((ok) => {
+      if (ok) this.submitStatus(next);
+      else this.updating.set(null);
+    });
+  }
+
+  private submitStatus(next: OrderStatus): void {
     this.service.updateStatus(this.id, next).subscribe({
       next: (order) => {
         this.order.set(order);

@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import {
   FormControl,
@@ -25,6 +26,7 @@ import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { Warehouse } from './warehouse.models';
 import { WarehousesService } from './warehouses.service';
+import { CapacityCheck } from './capacity-check';
 
 @Component({
   selector: 'app-warehouses',
@@ -44,11 +46,13 @@ import { WarehousesService } from './warehouses.service';
     SearchInput,
   ],
   templateUrl: './warehouses.html',
+  providers: [CapacityCheck],
   styleUrl: './warehouses.css',
 })
 export class Warehouses {
   private readonly service = inject(WarehousesService);
   private readonly message = inject(NzMessageService);
+  private readonly capacity = inject(CapacityCheck);
   protected readonly auth = inject(AuthService);
 
   // Yetkiler: core/auth/permissions.ts
@@ -111,9 +115,25 @@ export class Warehouses {
       capacity: capacity ?? empty,
     };
 
+    // Kapasite küçültülüyorsa mevcut stoğun altına inip inmediği önce sorulur
     this.saving.set(true);
-    const request = editing ? this.service.update(editing.id, input) : this.service.create(input);
+    const check =
+      editing && capacity !== null && capacity !== editing.capacity
+        ? this.capacity.confirmNewCapacity(editing.id, capacity)
+        : of(true);
+    check.subscribe((ok) => {
+      if (!ok) {
+        this.saving.set(false);
+        return;
+      }
+      this.submit(
+        editing ? this.service.update(editing.id, input) : this.service.create(input),
+        editing !== null,
+      );
+    });
+  }
 
+  private submit(request: Observable<Warehouse>, editing: boolean): void {
     request.subscribe({
       next: () => {
         this.message.success(editing ? 'Depo güncellendi' : 'Depo eklendi');

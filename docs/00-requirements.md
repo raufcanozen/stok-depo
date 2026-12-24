@@ -68,7 +68,7 @@ Self-registration creates a `VIEWER` account; only an Admin can give a higher ro
 | ID | Requirement |
 |----|-------------|
 | FR-MD-1 | Category and warehouse names are unique. |
-| FR-MD-2 | A warehouse has an optional location and capacity (positive integer). |
+| FR-MD-2 | A warehouse has an optional location and capacity (positive integer, in units). Capacity is not a hard limit: before an action that would exceed it (stock in, count adjustment, new product with initial stock, moving a product, CSV import, receiving an order) or lowering it below the current stock, the UI asks for confirmation. |
 | FR-MD-3 | A supplier has a name, email, phone, optional address and a unique 10–11 digit tax number. |
 | FR-MD-4 | A category or warehouse with products cannot be deleted. A supplier without orders is deleted; a supplier with orders is archived (hidden from lists, kept in order history). A supplier with open orders cannot be deleted. |
 
