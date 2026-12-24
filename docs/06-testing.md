@@ -39,6 +39,17 @@ The development database must be running (`docker compose up -d`).
 | `stock-movements.service.int-spec.ts` | Stock in/out, negative stock prevention, count adjustment, concurrent stock-outs, Staff not allowed to adjust |
 | `purchase-orders.service.int-spec.ts` | Order number and total, status transitions, stock in on receipt, stock increased only once on concurrent receipts, transaction rollback on failure |
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request, in two parallel jobs:
+
+| Job | Steps |
+|-----|-------|
+| API | PostgreSQL 17 service (on port 5433, matching `api/.env.test`), `npm ci`, Prisma client generation, lint, build, unit, integration and e2e tests |
+| Web | `npm ci`, production build, unit tests |
+
+Results are shown in the repository's **Actions** tab and in the badge at the top of the README. Redis is not needed: without `REDIS_URL` the API keeps its counters in memory.
+
 ## End-to-end manual checklist
 
 The following were verified in the browser:
@@ -51,6 +62,8 @@ The following were verified in the browser:
 - [x] Session is kept after a page reload
 - [x] No horizontal scrolling at phone width
 - [x] The bell in the header shows how many products are at or below critical stock; the count updates right after a stock movement and the list opens the product
+- [x] Supplier detail shows contact details, order summary and the supplier's orders; warehouse detail shows occupancy (total stock / capacity), stock value and the warehouse's products
+- [x] Products, stock movements and a warehouse's products are exported as Excel, PDF and CSV; Turkish characters are correct in all three
 
 **Business flows**
 - [x] Creating a product records the initial stock as a movement
@@ -72,6 +85,8 @@ The following were verified in the browser:
 - [x] No passwords or tokens in the audit log
 
 **Docker**
-- [x] `./start.sh` on a fresh setup: secret generation, migrations, sample data and working login
+- [x] `./start.sh` on a fresh setup: secret generation, certificate, migrations, sample data and working login
+- [x] HTTP redirects to HTTPS; the application, API and Swagger work over HTTPS
+- [x] `./start.sh` on an existing setup keeps all data and the existing certificate
 - [x] Backup and restore
 - [x] The API shuts down cleanly with `docker compose stop`

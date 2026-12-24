@@ -48,7 +48,9 @@
     @for (supplier of table.data; track supplier.id) {
       <tr>
         <td>
-          <div class="name">{{ supplier.name }}</div>
+          <div class="name">
+            <a [routerLink]="['/suppliers', supplier.id]">{{ supplier.name }}</a>
+          </div>
           @if (supplier.address) {
             <div class="muted small">{{ supplier.address }}</div>
           }

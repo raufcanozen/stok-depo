@@ -5,10 +5,11 @@
     [value]="list.query().search"
     (search)="list.onSearch($event)"
   />
-  <button nz-button [nzLoading]="exporting()" [disabled]="!list.total()" (click)="exportCsv()">
-    <nz-icon nzType="download" />
-    CSV indir
-  </button>
+  <app-export-menu
+    [loading]="exporting()"
+    [disabled]="!list.total()"
+    (export)="exportList($event)"
+  />
   @if (canMove) {
     <button nz-button nzType="primary" (click)="openCreate()">
       <nz-icon nzType="plus" />

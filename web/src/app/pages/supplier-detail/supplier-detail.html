@@ -1,0 +1,101 @@
+<a routerLink="/suppliers" [queryParams]="backParams" class="back">
+  <nz-icon nzType="arrow-left" />
+  Tedarikçiler
+</a>
+
+@if (notFound()) {
+  <nz-result
+    nzStatus="404"
+    nzTitle="Tedarikçi bulunamadı"
+    nzSubTitle="Silinmiş veya hiç var olmamış olabilir."
+  >
+    <div nz-result-extra>
+      <a nz-button nzType="primary" routerLink="/suppliers">Tedarikçi listesine dön</a>
+    </div>
+  </nz-result>
+} @else if (supplier(); as s) {
+  <!-- Başlık: solda tedarikçi, sağda büyük sipariş sayısı -->
+  <header class="header">
+    <div>
+      <div class="eyebrow">Vergi no {{ s.taxNumber }}</div>
+      <h1 class="title">{{ s.name }}</h1>
+    </div>
+    <div class="figure">
+      <span class="figure-value">{{ s.purchaseOrderCount }}</span>
+      <span class="figure-unit">sipariş</span>
+    </div>
+  </header>
+
+  <nz-descriptions
+    nzBordered
+    nzSize="small"
+    [nzColumn]="{ xxl: 3, xl: 3, lg: 3, md: 2, sm: 1, xs: 1 }"
+  >
+    <nz-descriptions-item nzTitle="E-posta">
+      <a [href]="'mailto:' + s.email">{{ s.email }}</a>
+    </nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Telefon">
+      <a [href]="'tel:' + s.phone">{{ s.phone }}</a>
+    </nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Eklenme">{{
+      s.createdAt | date: 'dd.MM.yyyy'
+    }}</nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Teslim alınan siparişler">
+      {{ receivedTotal() | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}
+    </nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Açık sipariş">{{ openCount() }}</nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Son sipariş">
+      {{ lastOrderAt() ? (lastOrderAt() | date: 'dd.MM.yyyy') : 'Sipariş yok' }}
+    </nz-descriptions-item>
+    @if (s.address) {
+      <nz-descriptions-item nzTitle="Adres" [nzSpan]="3">{{ s.address }}</nz-descriptions-item>
+    }
+  </nz-descriptions>
+
+  <h2 class="section-title">
+    Siparişler <span class="count">{{ orderList().length }}</span>
+  </h2>
+
+  <nz-table
+    #table
+    [nzData]="orderList()"
+    [nzPageSize]="10"
+    [nzShowPagination]="orderList().length > 10"
+    [nzScroll]="{ x: '720px' }"
+    nzSize="middle"
+    nzNoResult="Bu tedarikçiye henüz sipariş verilmedi."
+  >
+    <thead>
+      <tr>
+        <th nzWidth="150px">Sipariş no</th>
+        <th nzWidth="140px">Durum</th>
+        <th nzAlign="right" nzWidth="80px">Kalem</th>
+        <th nzAlign="right">Tutar</th>
+        <th nzWidth="130px">Beklenen tarih</th>
+        <th nzWidth="130px">Oluşturma</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (order of table.data; track order.id) {
+        <tr>
+          <td class="number">
+            <a [routerLink]="['/purchase-orders', order.id]">{{ order.orderNumber }}</a>
+          </td>
+          <td>
+            <nz-tag [nzColor]="status[order.status].color">{{ status[order.status].label }}</nz-tag>
+          </td>
+          <td nzAlign="right" class="number">{{ order.itemCount }}</td>
+          <td nzAlign="right" class="number">
+            {{ order.totalAmount | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}
+          </td>
+          <td class="number muted">
+            {{ order.expectedDate ? (order.expectedDate | date: 'dd.MM.yyyy') : '—' }}
+          </td>
+          <td class="number muted">{{ order.createdAt | date: 'dd.MM.yyyy' }}</td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+} @else {
+  <div class="loading"><nz-spin nzSimple /></div>
+}

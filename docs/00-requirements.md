@@ -33,7 +33,7 @@ A web application for a company that keeps products in one or more warehouses. I
 
 ### 2.4 Viewer (`VIEWER`)
 - Read-only access to all lists, details and the dashboard
-- CSV export
+- Export lists (Excel, PDF, CSV)
 
 Self-registration creates a `VIEWER` account; only an Admin can give a higher role.
 
@@ -125,7 +125,10 @@ Self-registration creates a `VIEWER` account; only an Admin can give a higher ro
 | FR-LST-1 | All lists support pagination (1–100 records per page), search, sorting and filters. |
 | FR-LST-2 | Paging through a sorted list never skips or repeats a record. |
 | FR-LST-3 | The list state is kept in the URL, so reloading or sharing a link opens the same view. |
-| FR-LST-4 | Product and movement lists can be exported as CSV (Excel-compatible, protected against formula injection). |
+| FR-LST-4 | Product and movement lists, and a warehouse's products, can be exported as Excel, PDF or CSV (CSV is protected against formula injection; PDF supports Turkish characters). |
+| FR-LST-5 | Products can be imported from a CSV file. Rows are validated before sending, each valid row is created with the existing product endpoint and the result is shown per row. |
+| FR-LST-6 | A bell in the header shows the number of products at critical stock and lists the lowest ones; it refreshes periodically and after every stock change. |
+| FR-LST-7 | Supplier and warehouse detail pages show the supplier's orders, and the warehouse's products and occupancy (total stock / capacity). |
 
 ### 3.9 Audit Log
 
@@ -195,7 +198,7 @@ See [04-security.md](04-security.md).
 - Each product belongs to exactly one warehouse.
 - There is a single currency.
 - Stock is counted in whole units.
-- The application runs on a trusted internal network or behind an HTTPS server.
+- The application is served over HTTPS. A self-signed certificate is used by default; a public deployment needs a certificate from a certificate authority.
 
 ---
 
@@ -209,7 +212,6 @@ These were deliberately left out of this version. Some are listed as future work
 | Stock of one product in several warehouses, transfers | Each product belongs to one warehouse (see assumptions) |
 | Batch/lot and expiry tracking | Not required for the product types handled |
 | Password reset, email verification, 2FA | Requires an email service |
-| Notifications (email/in-app) | Low stock is shown on the dashboard instead |
-| Excel/PDF reports | CSV export covers the current need |
+| Email notifications | Requires an email service; an in-app alert is used instead |
 | Barcode/QR support | Requires hardware integration |
 | Multiple currencies, price history | Single-currency assumption |

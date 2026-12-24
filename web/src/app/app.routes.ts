@@ -32,9 +32,21 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/warehouses/warehouses').then((m) => m.Warehouses),
       },
       {
+        path: 'warehouses/:id',
+        title: 'Depo detayı | Stok ve Depo Yönetimi',
+        loadComponent: () =>
+          import('./pages/warehouse-detail/warehouse-detail').then((m) => m.WarehouseDetail),
+      },
+      {
         path: 'suppliers',
         title: 'Tedarikçiler | Stok ve Depo Yönetimi',
         loadComponent: () => import('./pages/suppliers/suppliers').then((m) => m.Suppliers),
+      },
+      {
+        path: 'suppliers/:id',
+        title: 'Tedarikçi detayı | Stok ve Depo Yönetimi',
+        loadComponent: () =>
+          import('./pages/supplier-detail/supplier-detail').then((m) => m.SupplierDetail),
       },
       {
         path: 'products',

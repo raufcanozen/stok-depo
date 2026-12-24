@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   FormControl,
   NonNullableFormBuilder,
@@ -28,6 +29,7 @@ import { WarehousesService } from './warehouses.service';
 @Component({
   selector: 'app-warehouses',
   imports: [
+    RouterLink,
     DecimalPipe,
     ReactiveFormsModule,
     NzButtonModule,

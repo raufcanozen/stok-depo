@@ -4,14 +4,14 @@
 
 ```mermaid
 flowchart LR
-    B[Browser] -->|HTTP :8080| N[nginx<br/>web container]
+    B[Browser] -->|HTTPS :8443| N[nginx<br/>web container]
     N -->|static files| B
     N -->|/api| A[NestJS API<br/>api container]
     A -->|Prisma| D[(PostgreSQL 17<br/>db container)]
     A -->|cache, rate limit counters| R[(Redis 7<br/>redis container)]
 ```
 
-- The browser only talks to nginx. nginx serves the compiled Angular files and forwards requests starting with `/api` to the API. Since everything is served from the same origin, no CORS is needed.
+- The browser only talks to nginx, over HTTPS (plain HTTP on port 8080 is redirected). nginx serves the compiled Angular files and forwards requests starting with `/api` to the API. Since everything is served from the same origin, no CORS is needed.
 - The API and the database do not expose any ports to the outside.
 - In the Docker setup, a one-off `migrate` service applies the migrations before the API starts.
 - Redis holds only temporary data: rate limit counters and cached lists. It does not write to disk; all business data is in PostgreSQL. Redis is optional: without `REDIS_URL`, or while Redis is down, the API keeps the counters in its own memory, reads lists directly from the database and keeps working.
@@ -66,10 +66,10 @@ An Angular application using standalone components, signals and zoneless change 
 |--------|----------|
 | `core/auth` | Session, token-refreshing interceptor, guards, permission map (`permissions.ts`) |
 | `core/http` | Shared CRUD service, list page helper, list state synced with the URL |
-| `core/export` | CSV export |
-| `layout` | Main layout and role-based menu |
-| `pages` | Dashboard, products, product detail, stock movements, purchase orders, categories, warehouses, suppliers, users |
-| `shared` | Page header, search box, shared pipes |
+| `core/export` | CSV import/export; Excel and PDF export (their libraries are loaded only when used) |
+| `layout` | Main layout, role-based menu, critical stock alert |
+| `pages` | Dashboard, products (with CSV import), product detail, stock movements, purchase orders, categories, warehouses, warehouse detail, suppliers, supplier detail, users |
+| `shared` | Page header, search box, export menu, detail page styles, shared pipes |
 
 - **Permissions in one place:** `permissions.ts` defines which role can perform which action. Buttons, menus and route guards all read from it.
 - **Session:** When the access token expires, the interceptor silently gets a new one with the refresh token and retries the request.

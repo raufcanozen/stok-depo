@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzFormModule } from 'ng-zorro-antd/form';
@@ -21,6 +22,7 @@ import { SuppliersService } from './suppliers.service';
 @Component({
   selector: 'app-suppliers',
   imports: [
+    RouterLink,
     ReactiveFormsModule,
     NzButtonModule,
     NzFormModule,

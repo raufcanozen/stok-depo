@@ -54,7 +54,9 @@
   <tbody>
     @for (warehouse of table.data; track warehouse.id) {
       <tr>
-        <td class="name">{{ warehouse.name }}</td>
+        <td class="name">
+          <a [routerLink]="['/warehouses', warehouse.id]">{{ warehouse.name }}</a>
+        </td>
         <td class="muted">{{ warehouse.location ?? '—' }}</td>
         <td nzAlign="right" class="number">
           {{ warehouse.capacity === null ? '—' : (warehouse.capacity | number) }}

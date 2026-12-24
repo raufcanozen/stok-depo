@@ -21,12 +21,13 @@ import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { StockChangePipe } from '../../shared/pipes/stock-change.pipe';
 import { AuthService } from '../../core/auth/auth.service';
-import { downloadCsv } from '../../core/export/csv';
+import { ExportFormat, exportTable } from '../../core/export/export';
 import { endOfDay, localDate, localDateTime, startOfDay } from '../../core/format/date';
 import { errorMessage } from '../../core/http/api-error';
 import { fetchAll } from '../../core/http/fetch-all';
 import { revealErrors } from '../../core/forms/reveal-errors';
 import { listPage } from '../../core/http/list-page';
+import { ExportMenu } from '../../shared/export-menu/export-menu';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { ProductsService } from '../products/products.service';
@@ -56,6 +57,7 @@ import { StockMovementsService } from './stock-movements.service';
     NzModalModule,
     NzSelectModule,
     NzTableModule,
+    ExportMenu,
     PageHeader,
     SearchInput,
   ],
@@ -131,42 +133,46 @@ export class StockMovements {
     });
   }
 
-  // ---- CSV dışa aktarma ----
+  // ---- Dışa aktarma (CSV, Excel, PDF) ----
   protected readonly exporting = signal(false);
 
-  /** Mevcut filtrelerle tüm hareketleri çekip CSV olarak indirir */
-  protected exportCsv(): void {
+  /** Mevcut filtrelerle tüm hareketleri çekip seçilen biçimde indirir */
+  protected exportList(format: ExportFormat): void {
     this.exporting.set(true);
     fetchAll((page, limit) => this.service.list({ ...this.list.query(), page, limit })).subscribe({
       next: (movements) => {
-        downloadCsv(
-          `stok-hareketleri-${localDate()}.csv`,
-          [
-            'Tarih',
-            'SKU',
-            'Ürün',
-            'Tür',
-            'Değişim',
-            'Önceki stok',
-            'Yeni stok',
-            'Sipariş',
-            'Kullanıcı',
-            'Not',
-          ],
-          movements.map((m) => [
-            localDateTime(new Date(m.createdAt)),
-            m.product.sku,
-            m.product.name,
-            this.labels[m.type],
-            m.newStock - m.previousStock,
-            m.previousStock,
-            m.newStock,
-            m.purchaseOrder?.orderNumber,
-            m.user.name,
-            m.note,
-          ]),
-        );
-        this.exporting.set(false);
+        const headers = [
+          'Tarih',
+          'SKU',
+          'Ürün',
+          'Tür',
+          'Değişim',
+          'Önceki stok',
+          'Yeni stok',
+          'Sipariş',
+          'Kullanıcı',
+          'Not',
+        ];
+        const rows = movements.map((m) => [
+          localDateTime(new Date(m.createdAt)),
+          m.product.sku,
+          m.product.name,
+          this.labels[m.type],
+          m.newStock - m.previousStock,
+          m.previousStock,
+          m.newStock,
+          m.purchaseOrder?.orderNumber,
+          m.user.name,
+          m.note,
+        ]);
+        exportTable(format, {
+          fileName: `stok-hareketleri-${localDate()}`,
+          title: 'Stok hareketleri',
+          headers,
+          rows,
+        })
+          .catch(() => this.message.error('Dosya oluşturulamadı'))
+          .finally(() => this.exporting.set(false));
       },
       error: (err: unknown) => {
         this.message.error(errorMessage(err));

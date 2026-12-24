@@ -6,7 +6,7 @@ export const MAX_IMPORT_ROWS = 200;
 /** Backend'deki SKU kuralı (CreateProductDto ile aynı) */
 const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
 
-/** Dosyadaki sütun başlıkları. "CSV indir" ile alınan dosyanın başlıklarıyla aynıdır. */
+/** Dosyadaki sütun başlıkları. "Dışa aktar → CSV" ile alınan dosyanın başlıklarıyla aynıdır. */
 export const IMPORT_HEADERS = [
   'SKU',
   'Ad',

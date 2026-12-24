@@ -1,0 +1,61 @@
+/* %80 ve üstü doluluk: turuncu */
+.figure.warn {
+  color: #d46b08;
+}
+
+.meter {
+  height: 10px;
+  margin-top: 20px;
+  overflow: hidden;
+  background: #e6ebf7;
+  border-radius: 5px;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 5px;
+}
+
+.meter.warn {
+  background: #fff1d6;
+}
+
+.meter.warn .meter-fill {
+  background: #d48806;
+}
+
+/* Kapasite aşıldı: kırmızı */
+.meter.over .meter-fill {
+  background: var(--ant-error-color);
+}
+
+.meter-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.over-text {
+  color: var(--ant-error-color);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.name a {
+  color: var(--ink);
+}
+
+.name a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* Stok kritik seviyede veya altında */
+.low {
+  color: var(--ant-error-color);
+  font-weight: 700;
+}

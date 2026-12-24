@@ -1,6 +1,6 @@
 # 07 - Roadmap
 
-The project was developed following a 32-day plan.
+The project was developed following a 32-day plan, followed by a shorter improvement plan (M10 and M11).
 
 ## Completed milestones
 
@@ -16,18 +16,18 @@ The project was developed following a 32-day plan.
 | **M8 - Dashboard and improvements** | Summary figures, critical stock, stock value, 14-day chart, CSV export, URL-synced lists, SOLID refactoring | Done |
 | **M9 - Deployment and documentation** | API and web Docker images, nginx, one-command setup, backup script, end-to-end check, documentation | Done |
 | **M10 - Performance** | Performance test data and load test, search and filter indexes, connection pool settings, Redis for rate limit counters and list caching | Done |
+| **M11 - Delivery and features** | GitHub Actions CI; HTTPS with a self-signed certificate; in-app critical stock alert; bulk product import from CSV; archiving products and suppliers with history; supplier and warehouse detail pages (occupancy); Excel and PDF export | Done |
 
 ## Future work
 
 | Item | Description |
 |------|-------------|
-| CI | GitHub Actions running tests and builds on every push |
 | Forgot password by email and email verification | Self-service reset with single-use links sent by email (today an Admin resets passwords) |
 | Two-factor authentication (2FA) | Especially for Admin accounts |
 | Multi-warehouse stock | Stock of the same product in several warehouses and transfers between them |
-| Notifications | Email or in-app alerts for critical stock |
-| Bulk import | Importing products from Excel/CSV |
+| Email notifications | Emailing critical stock alerts (the in-app alert already exists) |
+| Bulk import from Excel | Reading `.xlsx` files directly (CSV import already exists) |
 | Audit log screen | Search and filter page for `audit_logs` |
-| Reports | Periodic stock, order and supplier reports; PDF/Excel export |
+| Scheduled reports | Periodic stock, order and supplier reports sent automatically (lists can already be exported as Excel, PDF and CSV) |
 | httpOnly cookie sessions | Storing tokens in cookies instead of `localStorage` |
-| HTTPS | TLS certificate for nginx (e.g. Let's Encrypt) |
+| Trusted certificate | A certificate from a certificate authority (e.g. Let's Encrypt) for a public domain; HTTPS currently uses a self-signed certificate |

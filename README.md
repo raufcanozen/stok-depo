@@ -1,19 +1,25 @@
 # Stock and Warehouse Management System
 
+[![CI](https://github.com/raufcanozen/stok-depo/actions/workflows/ci.yml/badge.svg)](https://github.com/raufcanozen/stok-depo/actions/workflows/ci.yml)
+
 A web application for managing products, warehouses, stock movements, suppliers and purchase orders, with role-based access control.
 
 ## Project Overview
 
 The system provides:
 
-- **Product management:** Products with category and warehouse, unique SKU, critical stock level
+- **Product management:** Products with category and warehouse, unique SKU, critical stock level, bulk import from CSV
 - **Stock movements:** Stock in, stock out and stock count adjustment. Every movement stores the previous and new stock; stock can never go negative.
 - **Purchase orders:** Multi-line orders with an approval workflow; received orders are added to stock automatically
 - **Role-based access control:** Admin, Warehouse Manager, Staff and Viewer roles
 - **Dashboard:** Summary figures, critical stock alerts, stock value by warehouse, 14-day movement chart
-- **Lists:** Pagination, search, filtering, sorting and CSV export
+- **In-app alert:** A bell in the header shows how many products are at critical stock, on every page
+- **Detail pages:** Product history, supplier orders, warehouse occupancy and contents
+- **Lists and reports:** Pagination, search, filtering, sorting; export to Excel, PDF and CSV
+- **Safe deletion:** Products and suppliers with history are archived, so past movements and orders stay intact
 - **Audit log:** Every data-changing action is recorded with who, when and from which IP
-- **One-command setup:** Database, API and web start together with Docker
+- **One-command setup:** Database, API and web start together with Docker, served over HTTPS
+- **Continuous integration:** Lint, build and all tests run on GitHub Actions for every push
 
 ## Tech Stack
 
@@ -27,7 +33,8 @@ The system provides:
 | Auth | JWT (access token) + single-use refresh token |
 | API documentation | Swagger (OpenAPI) |
 | Testing | Vitest, Supertest |
-| Deployment | Docker, Docker Compose, nginx |
+| CI | GitHub Actions |
+| Deployment | Docker, Docker Compose, nginx (HTTPS) |
 
 ## Documentation
 
@@ -68,10 +75,11 @@ From the project root:
 
 On the first run it:
 - Generates random secrets and writes them to `.env.prod`.
+- Creates a self-signed certificate for HTTPS in `certs/`.
 - Builds the images and applies the database migrations.
 - Loads sample data and test users.
 
-The application opens at `http://localhost:8080` and Swagger at `http://localhost:8080/api/docs`.
+The application opens at `https://localhost:8443` and Swagger at `https://localhost:8443/api/docs`. `http://localhost:8080` redirects to HTTPS. Because the certificate is self-signed, the browser shows a warning the first time; you can continue to the site.
 
 To stop:
 
@@ -118,10 +126,13 @@ stok-depo/
 │   ├── nginx.conf            Production server and /api proxy
 │   └── Dockerfile
 ├── docs/                     Documentation
-├── scripts/backup-db.sh      Database backup
+├── scripts/
+│   ├── backup-db.sh          Database backup
+│   └── generate-cert.sh      Self-signed HTTPS certificate
+├── .github/workflows/ci.yml  CI: lint, build and tests on every push
 ├── start.sh                  One-command startup
-├── docker-compose.yml        Development: database only
-└── docker-compose.prod.yml   Full stack: database + API + web
+├── docker-compose.yml        Development: database and Redis
+└── docker-compose.prod.yml   Full stack: database + Redis + API + web
 ```
 
 ## Development Roadmap
@@ -137,6 +148,8 @@ stok-depo/
 | M7 | Angular frontend | Done |
 | M8 | Dashboard, CSV export and improvements | Done |
 | M9 | Docker deployment and documentation | Done |
+| M10 | Performance: indexes, connection pool, Redis | Done |
+| M11 | CI, HTTPS, in-app alert, bulk import, archiving, detail pages, Excel/PDF export | Done |
 
 See [07-roadmap.md](docs/07-roadmap.md) for details and future work.
 
@@ -149,6 +162,7 @@ See [07-roadmap.md](docs/07-roadmap.md) for details and future work.
 - Input validation with DTOs; unknown fields are rejected
 - Parameterized queries via Prisma (SQL injection prevention)
 - Security headers (helmet)
+- HTTPS with HTTP-to-HTTPS redirect (TLS 1.2 and 1.3)
 - Audit log without passwords or tokens
 
 See [04-security.md](docs/04-security.md) for the complete security design.

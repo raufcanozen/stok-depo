@@ -21,12 +21,13 @@ import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzSelectModule, NzSelectOptionInterface } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { AuthService } from '../../core/auth/auth.service';
-import { downloadCsv } from '../../core/export/csv';
+import { ExportFormat, exportTable } from '../../core/export/export';
 import { localDate } from '../../core/format/date';
 import { errorMessage } from '../../core/http/api-error';
 import { fetchAll } from '../../core/http/fetch-all';
 import { revealErrors } from '../../core/forms/reveal-errors';
 import { listPage } from '../../core/http/list-page';
+import { ExportMenu } from '../../shared/export-menu/export-menu';
 import { PageHeader } from '../../shared/page-header/page-header';
 import { SearchInput } from '../../shared/search-input/search-input';
 import { CategoriesService } from '../categories/categories.service';
@@ -56,6 +57,7 @@ const SKU_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
     NzPopconfirmModule,
     NzSelectModule,
     NzTableModule,
+    ExportMenu,
     PageHeader,
     ProductImport,
     SearchInput,
@@ -119,17 +121,29 @@ export class Products {
   
   protected readonly importOpen = signal(false);
 
+  // ---- Dışa aktarma (CSV, Excel, PDF) ----
   protected readonly exporting = signal(false);
 
-  /** Mevcut arama, filtre ve sıralamayla tüm sayfaları çekip CSV olarak indirir */
-  protected exportCsv(): void {
+  /** Mevcut arama, filtre ve sıralamayla tüm sayfaları çekip seçilen biçimde indirir */
+  protected exportList(format: ExportFormat): void {
     this.exporting.set(true);
     fetchAll((page, limit) => this.service.list({ ...this.list.query(), page, limit })).subscribe({
       next: (products) => {
-        downloadCsv(
-          `urunler-${localDate()}.csv`,
-          ['SKU', 'Ad', 'Kategori', 'Depo', 'Stok', 'Kritik stok', 'Birim fiyat', 'Stok değeri'],
-          products.map((p) => [
+        exportTable(format, {
+          fileName: `urunler-${localDate()}`,
+          title: 'Ürünler',
+          // CSV başlıkları içe aktarma şablonuyla uyumlu (product-import.parser.ts)
+          headers: [
+            'SKU',
+            'Ad',
+            'Kategori',
+            'Depo',
+            'Stok',
+            'Kritik stok',
+            'Birim fiyat',
+            'Stok değeri',
+          ],
+          rows: products.map((p) => [
             p.sku,
             p.name,
             p.category.name,
@@ -139,8 +153,9 @@ export class Products {
             p.price,
             Math.round(p.stock * p.price * 100) / 100,
           ]),
-        );
-        this.exporting.set(false);
+        })
+          .catch(() => this.message.error('Dosya oluşturulamadı'))
+          .finally(() => this.exporting.set(false));
       },
       error: (err: unknown) => {
         this.message.error(errorMessage(err));

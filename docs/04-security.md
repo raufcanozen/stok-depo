@@ -57,11 +57,12 @@ In the Docker setup, requests arrive through nginx. With `TRUST_PROXY=1`, the AP
 - `helmet` adds security headers such as `Content-Security-Policy`, `X-Content-Type-Options` and `X-Frame-Options`.
 - Error responses never include stack traces or database details; those only go to the server log.
 - In Docker, the database and the API expose no ports to the outside; only nginx is reachable.
+- nginx serves the application over HTTPS (TLS 1.2 and 1.3 only); plain HTTP requests are redirected to HTTPS. Login data and tokens never travel unencrypted.
 
 ## Secrets
 
 - Secrets (`JWT_ACCESS_SECRET`, the database password) exist only in the API container's environment variables. There are no API keys in the frontend.
-- `.env`, `.env.prod` and backup files are excluded from git.
+- `.env`, `.env.prod`, backup files and the HTTPS certificate with its private key (`certs/`) are excluded from git.
 - Environment variables are validated at startup. For example, the application refuses to start with a JWT secret shorter than 32 characters.
 - The API container runs as a non-root user.
 
@@ -74,7 +75,7 @@ In the Docker setup, requests arrive through nginx. With `TRUST_PROXY=1`, the AP
 ## Known limitations
 
 - Session data is stored in the browser's `localStorage`. This is weaker against XSS than an httpOnly cookie. Switching to cookies would change the API's authentication contract, so it has not been done.
-- The application runs over plain HTTP. If exposed to the internet, it must be put behind a server that provides HTTPS.
+- HTTPS uses a self-signed certificate, so browsers show a warning. A public deployment needs a certificate from a certificate authority (see [05-setup.md](05-setup.md)).
 - After a password change or reset, an access token that was already issued stays valid until it expires (at most 15 minutes); only new tokens are blocked.
 - There is no self-service "forgot password" by email; an Admin resets the password instead.
 - The seeded test users have publicly known passwords. In real use, change their passwords or deactivate them.

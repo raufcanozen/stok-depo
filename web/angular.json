@@ -25,7 +25,8 @@
                 "input": "public"
               }
             ],
-            "styles": ["./node_modules/ng-zorro-antd/ng-zorro-antd.variable.min.css", "src/styles.css"]
+            "styles": ["./node_modules/ng-zorro-antd/ng-zorro-antd.variable.min.css", "src/styles.css"],
+            "allowedCommonJsDependencies": ["pdfmake"]
           },
           "configurations": {
             "production": {

@@ -29,6 +29,7 @@ import {
   MenuOutline,
   BellOutline,
   UploadOutline,
+  DownOutline,
 } from '@ant-design/icons-angular/icons';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { stockChangeInterceptor } from './layout/low-stock-alert/stock-change.interceptor';
@@ -69,6 +70,7 @@ export const appConfig: ApplicationConfig = {
       MenuOutline,
       BellOutline,
       UploadOutline,
+      DownOutline,
     ]),
     // Ana renk (styles.css'teki --accent ile aynı). angular.json'da variable.min.css gerekir.
     provideNzConfig({ theme: { primaryColor: '#002FA7' } }),

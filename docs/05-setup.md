@@ -18,15 +18,35 @@ Docker installed and running is all you need; there is no need to install Node.j
 What the script does:
 1. Checks that Docker is running.
 2. Creates `.env.prod` with random secrets if it does not exist.
-3. Builds the images, starts the database, migration, API and web services in order, and waits until they are all ready.
-4. Loads sample data and test users on the first run.
+3. Creates a self-signed HTTPS certificate in `certs/` if there is none.
+4. Builds the images, starts the database, migration, API and web services in order, and waits until they are all ready.
+5. Loads sample data and test users on the first run.
 
 Running the same command later updates and restarts the application; data is kept.
 
 | URL | Contents |
 |-----|----------|
-| `http://localhost:8080` | Application |
-| `http://localhost:8080/api/docs` | Swagger |
+| `https://localhost:8443` | Application |
+| `https://localhost:8443/api/docs` | Swagger |
+| `http://localhost:8080` | Redirects to HTTPS |
+
+### HTTPS certificate
+
+The certificate in `certs/` is self-signed and valid for `localhost` and `127.0.0.1` for 825 days. Browsers show a warning the first time ("Your connection is not private"); choose to continue to the site. The certificate and its private key are not committed to git.
+
+To create a new certificate:
+
+```bash
+./scripts/generate-cert.sh --force
+```
+
+Then restart the web service so nginx loads it:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod restart web
+```
+
+To use a certificate from a certificate authority instead (for a real domain), place it as `certs/server.crt` and its key as `certs/server.key`, then restart the web service. `openssl` is needed to generate the self-signed certificate (`sudo apt install openssl` on Ubuntu).
 
 **Windows:** Docker Desktop must be installed. Run `./start.sh` in Git Bash or WSL.
 
@@ -38,7 +58,13 @@ To do the same without the script:
 cp .env.prod.example .env.prod
 ```
 
-Fill in `POSTGRES_PASSWORD` and `JWT_ACCESS_SECRET` in `.env.prod` (you can generate them with `openssl rand -hex 32`). Then:
+Fill in `POSTGRES_PASSWORD` and `JWT_ACCESS_SECRET` in `.env.prod` (you can generate them with `openssl rand -hex 32`). Create the HTTPS certificate:
+
+```bash
+./scripts/generate-cert.sh
+```
+
+Then:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
@@ -84,7 +110,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod down -v
 | `redis` | `redis:7-alpine` | Rate limit counters and list cache; temporary data only, nothing is written to disk |
 | `migrate` | API build stage | Applies migrations and exits |
 | `api` | `api/Dockerfile` | NestJS API; runtime packages only, non-root user |
-| `web` | `web/Dockerfile` | nginx: Angular files, gzip, caching, `/api` proxy |
+| `web` | `web/Dockerfile` | nginx: HTTPS (HTTP redirects to it), Angular files, gzip, caching, `/api` proxy |
 
 ## 2. Development environment
 
@@ -154,7 +180,8 @@ In the Docker setup these are built by `docker-compose.prod.yml` from the values
 |----------|-------------|
 | `POSTGRES_PASSWORD` | Database password |
 | `JWT_ACCESS_SECRET` | JWT signing key |
-| `WEB_PORT` | Port the application is served on (default `8080`) |
+| `WEB_PORT` | HTTP port; it only redirects to HTTPS (default `8080`) |
+| `WEB_HTTPS_PORT` | HTTPS port the application is served on (default `8443`) |
 
 ## Backups
 
@@ -176,8 +203,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T db sh -c 
 |-------|----------|
 | `compose build requires buildx 0.17.0 or later` | Update Docker and the `docker-buildx-plugin` package. If the buildx `Path:` line in `docker info` points to an old file (e.g. left over from an old Docker Desktop), remove that file or package. |
 | `docker-credential-desktop: executable file not found` | Docker Desktop was removed but its setting remains. Delete the `"credsStore": "desktop"` line in `~/.docker/config.json`. |
-| `Bind for 0.0.0.0:8080 failed: port is already allocated` | Port 8080 is in use. Set `WEB_PORT=8081` in `.env.prod` and start again. |
+| `Bind for 0.0.0.0:8080 failed: port is already allocated` | Port 8080 is in use. Set `WEB_PORT=8081` in `.env.prod` and start again. For port 8443, set `WEB_HTTPS_PORT`. |
+| The web container keeps restarting, logs say `cannot load certificate` | The certificate is missing. Run `./scripts/generate-cert.sh`, then `./start.sh` again. |
 | `permission denied ... docker.sock` | Add your user to the docker group: `sudo usermod -aG docker $USER`, then log out and back in. |
-| `./start.sh: Permission denied` | `chmod +x start.sh scripts/backup-db.sh` |
+| `./start.sh: Permission denied` | `chmod +x start.sh scripts/backup-db.sh scripts/generate-cert.sh` |
 | `bash\r` or `$'\r'` error on Windows | The file was checked out with Windows line endings (CRLF). Clone the repository again (with `.gitattributes` in place) or run `git add --renormalize .`. |
 | API is "unhealthy" | Check the logs: `docker compose -f docker-compose.prod.yml --env-file .env.prod logs api`. It is usually a missing or invalid environment variable; the application prints the reason. |

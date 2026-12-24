@@ -1,0 +1,135 @@
+<a routerLink="/warehouses" [queryParams]="backParams" class="back">
+  <nz-icon nzType="arrow-left" />
+  Depolar
+</a>
+
+@if (notFound()) {
+  <nz-result
+    nzStatus="404"
+    nzTitle="Depo bulunamadı"
+    nzSubTitle="Silinmiş veya hiç var olmamış olabilir."
+  >
+    <div nz-result-extra>
+      <a nz-button nzType="primary" routerLink="/warehouses">Depo listesine dön</a>
+    </div>
+  </nz-result>
+} @else if (warehouse(); as w) {
+  <!-- Başlık: solda depo, sağda büyük doluluk oranı (kapasite yoksa toplam stok) -->
+  <header class="header">
+    <div>
+      <div class="eyebrow">{{ w.location ?? 'Konum girilmemiş' }}</div>
+      <h1 class="title">{{ w.name }}</h1>
+    </div>
+    @if (occupancy() !== null) {
+      <div class="figure" [class.warn]="nearlyFull()">
+        <span class="figure-value">%{{ occupancy() }}</span>
+        <span class="figure-unit">dolu</span>
+      </div>
+    } @else {
+      <div class="figure">
+        <span class="figure-value">{{ totalStock() | number }}</span>
+        <span class="figure-unit">adet stokta</span>
+      </div>
+    }
+  </header>
+
+  @if (occupancy() !== null) {
+    <!-- Doluluk çubuğu: %80 ve üstü turuncu, kapasite aşıldıysa kırmızı -->
+    <div
+      class="meter"
+      [class.warn]="nearlyFull()"
+      [class.over]="occupancy()! > 100"
+      role="meter"
+      aria-label="Depo doluluk oranı"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="occupancy()"
+    >
+      <span class="meter-fill" [style.width.%]="occupancy()! > 100 ? 100 : occupancy()"></span>
+    </div>
+    <p class="meter-text muted">
+      {{ totalStock() | number }} / {{ w.capacity | number }} adet
+      @if (occupancy()! > 100) {
+        · <strong class="over-text">kapasite aşıldı</strong>
+      }
+    </p>
+  }
+
+  <nz-descriptions
+    nzBordered
+    nzSize="small"
+    [nzColumn]="{ xxl: 3, xl: 3, lg: 3, md: 2, sm: 1, xs: 1 }"
+  >
+    <nz-descriptions-item nzTitle="Kapasite">
+      {{ w.capacity !== null ? (w.capacity | number) + ' adet' : 'Tanımlı değil' }}
+    </nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Toplam stok"
+      >{{ totalStock() | number }} adet</nz-descriptions-item
+    >
+    <nz-descriptions-item nzTitle="Boş yer">
+      {{ freeSpace() !== null ? (freeSpace() | number) + ' adet' : '—' }}
+    </nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Ürün çeşidi">{{ productList().length }}</nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Kritik stoktaki ürün">{{
+      lowStockCount()
+    }}</nz-descriptions-item>
+    <nz-descriptions-item nzTitle="Stok değeri">
+      {{ stockValue() | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}
+    </nz-descriptions-item>
+  </nz-descriptions>
+
+  <h2 class="section-title">
+    Ürünler <span class="count">{{ productList().length }}</span>
+    <span class="actions">
+      <app-export-menu
+        [loading]="exporting()"
+        [disabled]="!productList().length"
+        (export)="exportList($event)"
+      />
+    </span>
+  </h2>
+
+  <nz-table
+    #table
+    [nzData]="productList()"
+    [nzPageSize]="10"
+    [nzShowPagination]="productList().length > 10"
+    [nzScroll]="{ x: '760px' }"
+    nzSize="middle"
+    nzNoResult="Bu depoda ürün yok."
+  >
+    <thead>
+      <tr>
+        <th nzWidth="130px">SKU</th>
+        <th>Ad</th>
+        <th nzWidth="150px">Kategori</th>
+        <th nzAlign="right" nzWidth="110px">Stok</th>
+        <th nzAlign="right" nzWidth="120px">Birim fiyat</th>
+        <th nzAlign="right" nzWidth="130px">Stok değeri</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (product of table.data; track product.id) {
+        <tr>
+          <td class="number">{{ product.sku }}</td>
+          <td class="name">
+            <a [routerLink]="['/products', product.id]">{{ product.name }}</a>
+          </td>
+          <td class="muted">{{ product.category.name }}</td>
+          <td nzAlign="right" class="number">
+            <span [class.low]="isLowStock(product)">{{ product.stock | number }}</span>
+            <div class="muted small">kritik: {{ product.criticalStock | number }}</div>
+          </td>
+          <td nzAlign="right" class="number">
+            {{ product.price | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}
+          </td>
+          <td nzAlign="right" class="number">
+            {{ product.stock * product.price | currency: 'TRY' : 'symbol-narrow' : '1.2-2' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </nz-table>
+} @else {
+  <div class="loading"><nz-spin nzSimple /></div>
+}

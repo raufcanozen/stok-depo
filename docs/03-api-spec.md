@@ -1,6 +1,6 @@
 # 03 - API Specification
 
-- **Base URL:** `/api` (`http://localhost:8080/api` with Docker, `http://localhost:3000/api` in development)
+- **Base URL:** `/api` (`https://localhost:8443/api` with Docker, `http://localhost:3000/api` in development)
 - **Swagger:** `/api/docs`. All request/response schemas, examples and a "try it out" screen are there.
 - **Authentication:** Every request except `@Public` endpoints requires an `Authorization: Bearer <accessToken>` header.
 
